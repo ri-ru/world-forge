@@ -4,6 +4,8 @@
  * verify every returned .glb with inspectGlb(), and download previews into docs/previews/.
  */
 import fs from 'node:fs/promises';
+import http from 'node:http';
+import https from 'node:https';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { inspectGlb, sha256Hex, isGripInBounds } from '../shared/spec-hash.js';
@@ -260,13 +262,67 @@ export const SHOWCASE_SPECS = [
   },
 ];
 
+function httpRequestOnce(urlStr, { method = 'GET', headers = {}, body = null, timeoutMs = 45000 } = {}) {
+  return new Promise((resolve, reject) => {
+    const u = new URL(urlStr);
+    const mod = u.protocol === 'https:' ? https : http;
+    const payload = body ? Buffer.from(body, 'utf8') : null;
+    const reqHeaders = { Connection: 'close', ...headers };
+    if (payload) reqHeaders['Content-Length'] = String(payload.byteLength);
+    const req = mod.request(
+      {
+        hostname: u.hostname,
+        port: u.port || (u.protocol === 'https:' ? 443 : 80),
+        path: u.pathname + u.search,
+        method,
+        headers: reqHeaders,
+        timeout: timeoutMs,
+      },
+      (res) => {
+        const chunks = [];
+        res.on('data', (c) => chunks.push(c));
+        res.on('end', () => {
+          const buf = Buffer.concat(chunks);
+          resolve({
+            ok: res.statusCode >= 200 && res.statusCode < 300,
+            status: res.statusCode,
+            json: async () => JSON.parse(buf.toString('utf8')),
+            arrayBuffer: async () => buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength),
+          });
+        });
+      }
+    );
+    req.on('timeout', () => {
+      req.destroy(new Error(`HTTP timeout after ${timeoutMs}ms: ${urlStr}`));
+    });
+    req.on('error', reject);
+    if (payload) req.write(payload);
+    req.end();
+  });
+}
+
+async function fetchWithRetry(url, init = {}, retries = 3) {
+  let lastErr;
+  for (let attempt = 1; attempt <= retries; attempt++) {
+    try {
+      return await httpRequestOnce(url, init);
+    } catch (err) {
+      lastErr = err;
+      if (attempt < retries) {
+        await new Promise((r) => setTimeout(r, 600 * attempt));
+      }
+    }
+  }
+  throw lastErr;
+}
+
 async function main() {
   await fs.mkdir(PREVIEW_DIR, { recursive: true });
   const results = [];
 
   for (const item of SHOWCASE_SPECS) {
     process.stdout.write(`Forging ${item.slug} (${item.spec.label})... `);
-    const res = await fetch(`${BASE_URL}/forge`, {
+    const res = await fetchWithRetry(`${BASE_URL}/forge`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ spec: item.spec, maxTriangles: 4000, force: FORCE }),
@@ -277,7 +333,7 @@ async function main() {
     }
 
     // Download GLB and run local inspectGlb verification
-    const glbRes = await fetch(`${BASE_URL}${data.glbUrl}`);
+    const glbRes = await fetchWithRetry(`${BASE_URL}${data.glbUrl}`);
     if (!glbRes.ok) throw new Error(`Failed to fetch GLB for ${item.slug}: HTTP ${glbRes.status}`);
     const glbBuf = Buffer.from(await glbRes.arrayBuffer());
     const check = inspectGlb(glbBuf, { maxTriangles: 4000 });
@@ -306,7 +362,7 @@ async function main() {
     // Download 512x512 preview PNG
     const previewFile = path.join(PREVIEW_DIR, `${item.slug}.png`);
     if (data.previewUrl) {
-      const pRes = await fetch(`${BASE_URL}${data.previewUrl}`);
+      const pRes = await fetchWithRetry(`${BASE_URL}${data.previewUrl}`);
       if (!pRes.ok) throw new Error(`Failed to fetch preview for ${item.slug}: HTTP ${pRes.status}`);
       await fs.writeFile(previewFile, Buffer.from(await pRes.arrayBuffer()));
     }
