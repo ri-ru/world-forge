@@ -1,0 +1,422 @@
+[
+  {
+    "slug": "01-cordage",
+    "kind": "cordage",
+    "label": "Braided dry grass rope",
+    "specHash": "6aea1501d1c091f41bebfb046c36fae4196d57db22cd81ef46f91be00d271829",
+    "glbSha256": "68052c1b6395fb8b583b9a37f6bf1c3af05181660ad732035860b251f546f888",
+    "triangles": 3602,
+    "boundsM": {
+      "min": [
+        -0.17066,
+        0,
+        -0.14084
+      ],
+      "max": [
+        0.17,
+        0.12788,
+        0.13903
+      ],
+      "size": [
+        0.34066,
+        0.12788,
+        0.27987
+      ],
+      "baseCenter": [
+        -0.00033,
+        0,
+        -0.0009
+      ]
+    },
+    "bytes": 196320,
+    "ms": 1432,
+    "generator": "blender-5.2.5:archetype:cordage",
+    "renderDevice": "OPTIX: NVIDIA GeForce RTX 5090",
+    "previewPath": "docs/previews/01-cordage.png"
+  },
+  {
+    "slug": "02-bow",
+    "kind": "bow",
+    "label": "Recurve wooden hunting bow with grass cord",
+    "specHash": "c522abea7744005e042b3aae7b35f59983ab9504a3c53385842fda61602b3a26",
+    "glbSha256": "61321320cde3ba7d7a5b52ef397874ea4c8f8591160e23d85ab206f32504001d",
+    "triangles": 3456,
+    "boundsM": {
+      "min": [
+        -0.16217,
+        0,
+        -0.03212
+      ],
+      "max": [
+        0.16217,
+        1.38,
+        0.03212
+      ],
+      "size": [
+        0.32434,
+        1.38,
+        0.06424
+      ],
+      "baseCenter": [
+        0,
+        0,
+        0
+      ]
+    },
+    "bytes": 118960,
+    "ms": 1376,
+    "generator": "blender-5.2.5:archetype:bow",
+    "renderDevice": "OPTIX: NVIDIA GeForce RTX 5090",
+    "previewPath": "docs/previews/02-bow.png"
+  },
+  {
+    "slug": "03-pot",
+    "kind": "pot",
+    "label": "Fired clay amphora pot",
+    "specHash": "c61e8a3a41499743910de40001ef7fa76a2abda9fab18fa155fb38803fa90798",
+    "glbSha256": "ed5b909327a933115fbaeee70ae4986978f73b944c76b2d4317119d18cefbe1f",
+    "triangles": 2472,
+    "boundsM": {
+      "min": [
+        -0.15566,
+        0,
+        -0.1344
+      ],
+      "max": [
+        0.15566,
+        0.46,
+        0.1344
+      ],
+      "size": [
+        0.31132,
+        0.46,
+        0.2688
+      ],
+      "baseCenter": [
+        0,
+        0,
+        0
+      ]
+    },
+    "bytes": 98348,
+    "ms": 1383,
+    "generator": "blender-5.2.5:archetype:pot",
+    "renderDevice": "OPTIX: NVIDIA GeForce RTX 5090",
+    "previewPath": "docs/previews/03-pot.png"
+  },
+  {
+    "slug": "04-basket",
+    "kind": "basket",
+    "label": "Woven reed harvest basket",
+    "specHash": "45a0af36fb33f74b7c03c7c0d709efa5d750b2d850fa7cfd21d448bf67a2c186",
+    "glbSha256": "abc6a7853e97f6945cec25298793034ddfaa0319aa07bbfde4a9b30477f1713c",
+    "triangles": 3560,
+    "boundsM": {
+      "min": [
+        -0.2101,
+        0,
+        -0.20482
+      ],
+      "max": [
+        0.2101,
+        0.41455,
+        0.20482
+      ],
+      "size": [
+        0.4202,
+        0.41455,
+        0.40964
+      ],
+      "baseCenter": [
+        0,
+        0,
+        0
+      ]
+    },
+    "bytes": 186772,
+    "ms": 1500,
+    "generator": "blender-5.2.5:archetype:basket",
+    "renderDevice": "OPTIX: NVIDIA GeForce RTX 5090",
+    "previewPath": "docs/previews/04-basket.png"
+  },
+  {
+    "slug": "05-trap",
+    "kind": "trap",
+    "label": "Figure-4 wooden deadfall snare trap",
+    "specHash": "756d0f41277d97ec7263b2fe3f69f4b7289c802b714d41d6ed76b8b79ed6bcaf",
+    "glbSha256": "fd8ca1605cd047cbaca6a18dc03f119ad07c3308c576c7600e252b74f7588e07",
+    "triangles": 1042,
+    "boundsM": {
+      "min": [
+        -0.26397,
+        0,
+        -0.22955
+      ],
+      "max": [
+        0.26397,
+        0.38,
+        0.22955
+      ],
+      "size": [
+        0.52794,
+        0.38,
+        0.4591
+      ],
+      "baseCenter": [
+        0,
+        0,
+        0
+      ]
+    },
+    "bytes": 47992,
+    "ms": 1410,
+    "generator": "blender-5.2.5:archetype:trap",
+    "renderDevice": "OPTIX: NVIDIA GeForce RTX 5090",
+    "previewPath": "docs/previews/05-trap.png"
+  },
+  {
+    "slug": "06-raft",
+    "kind": "raft",
+    "label": "Lashed 6-log timber river raft",
+    "specHash": "6203b9d1509595c085171fe8f7b206b7f71385a20fd876d974341ce618a3b102",
+    "glbSha256": "291fc468792242cd9859f7c1986696320e0d1965c6fe7eaa39d754a41bb2a6c3",
+    "triangles": 3878,
+    "boundsM": {
+      "min": [
+        -1.16613,
+        -0.00046,
+        -0.67379
+      ],
+      "max": [
+        1.16613,
+        0.33721,
+        0.67536
+      ],
+      "size": [
+        2.33226,
+        0.33767,
+        1.34915
+      ],
+      "baseCenter": [
+        0,
+        -0.00046,
+        0.00079
+      ]
+    },
+    "bytes": 203636,
+    "ms": 1547,
+    "generator": "blender-5.2.5:archetype:raft",
+    "renderDevice": "OPTIX: NVIDIA GeForce RTX 5090",
+    "previewPath": "docs/previews/06-raft.png"
+  },
+  {
+    "slug": "07-clothing",
+    "kind": "clothing",
+    "label": "Stitched woven-cloth hooded cloak",
+    "specHash": "752124babb5d6522199e3df45d30b58279a330fb9eb8c71716f614f1cf156710",
+    "glbSha256": "f379a19ea94c227d813db003180296d9ee255cb2572bef53bfcd9d7905fa9a4f",
+    "triangles": 3604,
+    "boundsM": {
+      "min": [
+        -0.36273,
+        0,
+        -0.2817
+      ],
+      "max": [
+        0.3623,
+        1.36,
+        0.2817
+      ],
+      "size": [
+        0.72503,
+        1.36,
+        0.5634
+      ],
+      "baseCenter": [
+        -0.00021,
+        0,
+        0
+      ]
+    },
+    "bytes": 131732,
+    "ms": 1410,
+    "generator": "blender-5.2.5:archetype:clothing",
+    "renderDevice": "OPTIX: NVIDIA GeForce RTX 5090",
+    "previewPath": "docs/previews/07-clothing.png"
+  },
+  {
+    "slug": "08-wheel",
+    "kind": "wheel",
+    "label": "8-spoke wooden cart wheel with iron rim",
+    "specHash": "a4e4d842c048688e2f2c758f0cf07493e906957b8f0cbf37992e95deb1061223",
+    "glbSha256": "2e5b4f6a4e81b5f2a1b37e786ec4afe897d0cd4a8492feef491ec9120e1560e5",
+    "triangles": 3574,
+    "boundsM": {
+      "min": [
+        -0.42,
+        0,
+        -0.06918
+      ],
+      "max": [
+        0.42,
+        0.84,
+        0.06918
+      ],
+      "size": [
+        0.84,
+        0.84,
+        0.13836
+      ],
+      "baseCenter": [
+        0,
+        0,
+        0
+      ]
+    },
+    "bytes": 178020,
+    "ms": 1481,
+    "generator": "blender-5.2.5:archetype:wheel",
+    "renderDevice": "OPTIX: NVIDIA GeForce RTX 5090",
+    "previewPath": "docs/previews/08-wheel.png"
+  },
+  {
+    "slug": "09-tool",
+    "kind": "tool",
+    "label": "Flint-hafted chopping axe",
+    "specHash": "2f118a78072f806b92d4d24258f5ba2cfe951da322475c96ac5b4d4119709604",
+    "glbSha256": "5cca32d005cb519e95ca74543875c4aeead91cb8d544e8cf538887b8d5886bff",
+    "triangles": 3188,
+    "boundsM": {
+      "min": [
+        -0.13352,
+        0,
+        -0.03179
+      ],
+      "max": [
+        0.13352,
+        0.68,
+        0.03179
+      ],
+      "size": [
+        0.26704,
+        0.68,
+        0.06358
+      ],
+      "baseCenter": [
+        0,
+        0,
+        0
+      ]
+    },
+    "bytes": 140624,
+    "ms": 1470,
+    "generator": "blender-5.2.5:archetype:tool",
+    "renderDevice": "OPTIX: NVIDIA GeForce RTX 5090",
+    "previewPath": "docs/previews/09-tool.png"
+  },
+  {
+    "slug": "10-spindle",
+    "kind": "spindle",
+    "label": "Carved wooden drop spindle with spun yarn",
+    "specHash": "decaa884288efe509a80f805aafc07e15f5efe7c6323f3adf115c7d1bf351273",
+    "glbSha256": "17f15b680581325cccbc6b0b949897dfb4785e79b66054226f677dbe01840487",
+    "triangles": 3400,
+    "boundsM": {
+      "min": [
+        -0.0528,
+        0,
+        -0.0528
+      ],
+      "max": [
+        0.0528,
+        0.34,
+        0.0528
+      ],
+      "size": [
+        0.1056,
+        0.34,
+        0.1056
+      ],
+      "baseCenter": [
+        0,
+        0,
+        0
+      ]
+    },
+    "bytes": 142772,
+    "ms": 1374,
+    "generator": "blender-5.2.5:archetype:spindle",
+    "renderDevice": "OPTIX: NVIDIA GeForce RTX 5090",
+    "previewPath": "docs/previews/10-spindle.png"
+  },
+  {
+    "slug": "11-braided-mat",
+    "kind": "braided_mat",
+    "label": "Flat braided reed and grass floor mat",
+    "specHash": "63aaa5822589ea06bc7f67ea8675516977d2b5b0e534d89a45b333284a0c52b9",
+    "glbSha256": "9e8cc6229fee94191ce216fd8c760cd108a70bc76d99e2841a23a5c0fa59fd47",
+    "triangles": 3544,
+    "boundsM": {
+      "min": [
+        -0.72286,
+        -0.00007,
+        -0.4613
+      ],
+      "max": [
+        0.72286,
+        0.03252,
+        0.4613
+      ],
+      "size": [
+        1.44572,
+        0.03259,
+        0.9226
+      ],
+      "baseCenter": [
+        0,
+        -0.00007,
+        0
+      ]
+    },
+    "bytes": 233652,
+    "ms": 1630,
+    "generator": "blender-5.2.5:archetype:braided_mat",
+    "renderDevice": "OPTIX: NVIDIA GeForce RTX 5090",
+    "previewPath": "docs/previews/11-braided-mat.png"
+  },
+  {
+    "slug": "12-custom-flute",
+    "kind": "custom",
+    "label": "6-hole carved wooden flute",
+    "specHash": "822a7a96813700bc89b963fd115cca3ad05ecd465b9f699c61c2aea69013887d",
+    "glbSha256": "b3fbe15e02d4ac35f74c0fd67526008bcc981e773e2bb2749a92c7d33b8bfa75",
+    "triangles": 3692,
+    "boundsM": {
+      "min": [
+        -0.22,
+        0,
+        -0.0196
+      ],
+      "max": [
+        0.22,
+        0.0392,
+        0.0196
+      ],
+      "size": [
+        0.44,
+        0.0392,
+        0.0392
+      ],
+      "baseCenter": [
+        0,
+        0,
+        0
+      ]
+    },
+    "bytes": 151312,
+    "ms": 1632,
+    "generator": "blender-5.2.5:recipe:custom",
+    "renderDevice": "OPTIX: NVIDIA GeForce RTX 5090",
+    "previewPath": "docs/previews/12-custom-flute.png"
+  }
+]
