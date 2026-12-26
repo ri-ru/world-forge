@@ -250,10 +250,10 @@ export const SHOWCASE_SPECS = [
               { type: 'cylinder', radius: 0.0056, height: 0.03, segments: 18, pos: [-0.148, 0.034, 0] },
             ],
           },
-          // Sinew reinforcing rings at head, mid-joint, and foot
-          { type: 'torus', majorRadius: 0.0164, minorRadius: 0.0026, pos: [-0.205, 0.018, 0], rotDeg: [0, 90, 0], material: 'sinew' },
-          { type: 'torus', majorRadius: 0.0164, minorRadius: 0.0024, pos: [-0.095, 0.018, 0], rotDeg: [0, 90, 0], material: 'sinew' },
-          { type: 'torus', majorRadius: 0.0164, minorRadius: 0.0026, pos: [0.205, 0.018, 0], rotDeg: [0, 90, 0], material: 'sinew' },
+          // Sinew reinforcing rings wrapped cleanly around the horizontal X barrel
+          { type: 'torus', majorRadius: 0.0168, minorRadius: 0.0028, pos: [-0.205, 0.018, 0], rotDeg: [0, 0, 90], material: 'sinew' },
+          { type: 'torus', majorRadius: 0.0168, minorRadius: 0.0026, pos: [-0.095, 0.018, 0], rotDeg: [0, 0, 90], material: 'sinew' },
+          { type: 'torus', majorRadius: 0.0168, minorRadius: 0.0028, pos: [0.205, 0.018, 0], rotDeg: [0, 0, 90], material: 'sinew' },
         ],
       },
     },

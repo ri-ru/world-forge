@@ -510,33 +510,31 @@ def build_cordage(spec, dims):
 
     major_rx = W * 0.36
     major_ry = D * 0.34
-    turns = 4
-    strand_r = max(0.004, min(W, D) * 0.026)
-    twist_r = strand_r * 0.82
-    layer_pitch = strand_r * 2.8
+    turns = 3
+    strand_r = max(0.0055, min(W, D) * 0.032)
+    twist_r = strand_r * 0.76
+    layer_pitch = strand_r * 3.1
 
-    # 3 interwoven helical strands looping around a stacked oval coil
-    steps = turns * 44
+    # 3 interwoven smooth helical strands looping around a stacked oval coil (stays cleanly under 4000 tris!)
+    steps = turns * 28
     for s_idx in range(3):
         phase0 = s_idx * (2.0 * math.pi / 3.0)
         pts = []
         for i in range(steps + 1):
             u = i / steps
             theta = u * turns * 2.0 * math.pi
-            # Radial slight spiral + vertical stack
             layer = u * (turns - 1)
-            rad_mod = 1.0 + 0.09 * math.sin(layer * math.pi)
+            rad_mod = 1.0 + 0.07 * math.sin(layer * math.pi)
             cx = major_rx * rad_mod * math.cos(theta)
             cy = major_ry * rad_mod * math.sin(theta)
             cz = layer * layer_pitch
 
-            # Frenet-ish tangent & normal along ellipse
             tx = -major_rx * math.sin(theta)
             ty = major_ry * math.cos(theta)
             tlen = max(1e-6, math.hypot(tx, ty))
-            nx, ny = ty / tlen, -tx / tlen  # outward radial normal
+            nx, ny = ty / tlen, -tx / tlen
 
-            twist_ang = u * turns * 18.0 * 2.0 * math.pi + phase0
+            twist_ang = u * turns * 7.0 * 2.0 * math.pi + phase0
             px = cx + nx * math.cos(twist_ang) * twist_r
             py = cy + ny * math.cos(twist_ang) * twist_r
             pz = cz + math.sin(twist_ang) * twist_r
@@ -593,10 +591,13 @@ def build_bow(spec, dims):
     for i in range(n_pts):
         t = (i / (n_pts - 1)) * 2.0 - 1.0  # -1 (bottom tip) .. +1 (top tip)
         z = (t + 1.0) * 0.5 * span_z
-        # Classic recurve curve: forward belly at center (+brace), sweeping back, curling forward at siyah tips
-        arch = math.cos(t * math.pi * 0.5)
-        recurve = 0.22 * math.sin(abs(t) ** 3 * math.pi) if abs(t) > 0.62 else 0.0
-        x = brace_x * (arch ** 1.15) - brace_x * 0.12 * (abs(t) ** 2.4) + brace_x * recurve
+        # C2-smooth classic recurve profile: proud riser belly (+X), sweeping limbs, gently reflexed siyah tips
+        at = abs(t)
+        arch = math.cos(at * math.pi * 0.5)
+        u_rec = max(0.0, (at - 0.54) / 0.46)
+        s_rec = u_rec * u_rec * (3.0 - 2.0 * u_rec)  # smoothstep 0 -> 1 with zero kink
+        recurve = 0.16 * s_rec * math.sin(u_rec * math.pi * 0.85)
+        x = brace_x * (arch ** 1.12) - brace_x * 0.10 * (at ** 2.2) + brace_x * recurve
         stave_pts.append((x, 0.0, z))
         # Taper from thick central riser to slender tips
         base_r = max(0.008, H * 0.0155)
@@ -774,19 +775,21 @@ def build_pot(spec, dims):
         bead = create_torus('ShoulderBead', max_r * 0.72, wall * 0.35, maj_segs=32, min_segs=8, loc=(0, 0, H * 0.76))
         register_part(bead, mat_body, parts, smooth=True)
 
-    # Sculpted curved loop handles
+    # Sculpted curved loop handles (smooth cubic Bezier arch from neck to shoulder)
     if has_handles:
         sides_to_add = [1] if single_handle else [-1, 1]
-        h_rad = max(0.007, max_r * 0.105)
+        h_rad = max(0.007, max_r * 0.10)
         for sgn in sides_to_add:
-            pts = [
-                (sgn * max_r * 0.46, 0.0, H * 0.89),
-                (sgn * max_r * 0.74, 0.0, H * 0.92),
-                (sgn * max_r * 1.04, 0.0, H * 0.86),
-                (sgn * max_r * 1.12, 0.0, H * 0.73),
-                (sgn * max_r * 1.04, 0.0, H * 0.62),
-                (sgn * max_r * 0.90, 0.0, H * 0.56),
-            ]
+            p0 = Vector((sgn * max_r * 0.45, 0.0, H * 0.89))
+            p1 = Vector((sgn * max_r * 1.18, 0.0, H * 0.96))
+            p2 = Vector((sgn * max_r * 1.24, 0.0, H * 0.66))
+            p3 = Vector((sgn * max_r * 0.88, 0.0, H * 0.57))
+            pts = []
+            for k in range(15):
+                u = k / 14.0
+                om = 1.0 - u
+                pt = (om ** 3) * p0 + 3 * (om ** 2) * u * p1 + 3 * om * (u ** 2) * p2 + (u ** 3) * p3
+                pts.append((pt.x, pt.y, pt.z))
             handle = create_tube(f'PotHandle_{sgn}', pts, h_rad, sides=10, cyclic=False, cap_ends=True, oval_ratio=0.68)
             register_part(handle, mat_handle, parts, smooth=True)
 
@@ -887,17 +890,11 @@ def build_trap(spec, dims):
     slab_d = D * 0.68
     slab_t = max(0.025, H * 0.13)
 
-    # Place slab so its lower-left bottom corner rests at (-W*0.36, 0, 0)
-    # In local slab coords, corner (-L/2, 0, -T/2) rotates by -tilt around Y to contact Z=0
+    # Clean chiseled beveled flat stone slab (zero mid-edge crease artifacts)
     bm = bmesh.new()
     bmesh.ops.create_cube(bm, size=1.0)
     bmesh.ops.scale(bm, vec=Vector((slab_len, slab_d, slab_t)), verts=bm.verts)
-    bmesh.ops.bevel(bm, geom=list(bm.edges), offset=slab_t * 0.22, segments=2, affect='EDGES', clamp_overlap=True)
-    # Slight organic chiseled taper on stone slab corners
-    for v in bm.verts:
-        jitter = (_value_noise(v.co.x * 12, v.co.y * 12, v.co.z * 12) - 0.5) * slab_t * 0.18
-        v.co.x += jitter
-        v.co.y += jitter * 0.8
+    bmesh.ops.bevel(bm, geom=list(bm.edges), offset=slab_t * 0.24, segments=2, affect='EDGES', clamp_overlap=True)
     slab = make_mesh_from_bm('DeadfallSlab', bm)
     slab.rotation_euler = Euler((0, -tilt, 0), 'XYZ')
     # Compute exact Z lift so lowest rotated corner touches Z=0
@@ -906,39 +903,33 @@ def build_trap(spec, dims):
     slab_cx = -W * 0.06
     slab_cz = -c_rot.z
     slab.location = Vector((slab_cx, 0.0, slab_cz))
-    register_part(slab, mat_stone, parts, smooth=False)
+    register_part(slab, mat_stone, parts, smooth=True)
 
-    # Calculate underside point on stone slab at x = +slab_len * 0.22 (right side propped up)
-    # Local underside point: (lx, 0, -slab_t * 0.5)
+    # Calculate underside point on stone slab at x = +slab_len * 0.28 (right side propped up)
     rot_m = slab.rotation_euler.to_matrix()
     prop_world = Vector((slab_cx, 0.0, slab_cz)) + (rot_m @ Vector((slab_len * 0.28, 0.0, -slab_t * 0.5)))
 
     stick_r = max(0.008, min(W, H) * 0.024)
-    # 1. Vertical upright stick standing cleanly at x = prop_world.x - W*0.04, z = 0 .. upright_h
+    # 1. Vertical upright stick standing cleanly at x = prop_world.x - W*0.055, z = 0 .. upright_h
     ux = prop_world.x - W * 0.055
-    upright_h = prop_world.z * 0.78
+    upright_h = prop_world.z * 0.80
     p_up_bot = Vector((ux, 0.0, 0.0))
     p_up_top = Vector((ux, 0.0, upright_h))
-    upright = create_stick_between('TriggerUpright', p_up_bot, p_up_top, stick_r * 1.1, stick_r * 0.85, segs=10)
+    upright = create_stick_between('TriggerUpright', p_up_bot, p_up_top, stick_r * 1.1, stick_r * 0.88, segs=10)
     register_part(upright, mat_wood, parts, smooth=True)
 
-    # 2. Diagonal release lever resting on upright tip (p_up_top), propping stone underside (prop_world),
-    #    extending down to the right (+X) to catch the horizontal bait stick!
-    p_diag_top = prop_world + Vector((0.0, 0.0, stick_r * 0.4))
-    dir_diag = (p_up_top - p_diag_top).normalized()
-    # Wait: the diagonal stick goes from stone underside (upper-left or upper-right) across upright top to bait stick!
-    # Classic Figure-4: stone rests on TOP of diagonal stick (slightly right of upright), diagonal slopes down-left to bait stick!
-    p_bait_catch = Vector((ux - W * 0.22, 0.0, upright_h * 0.42))
-    # Pass right through p_up_top and extend up-right to meet slab underside
-    t_slab = (prop_world.z - p_bait_catch.z) / max(1e-4, (p_up_top.z - p_bait_catch.z))
-    p_diag_end = p_bait_catch + (p_up_top - p_bait_catch) * min(1.38, max(1.18, t_slab))
+    # 2. Diagonal release lever resting on upright tip (p_up_top), propping stone underside, sloping down-left to bait stick
+    bait_z = upright_h * 0.44
+    p_bait_catch = Vector((ux - W * 0.20, 0.0, bait_z))
+    t_slab = (prop_world.z - bait_z) / max(1e-4, (p_up_top.z - bait_z))
+    p_diag_end = p_bait_catch + (p_up_top - p_bait_catch) * min(1.36, max(1.16, t_slab))
     diag = create_stick_between('TriggerDiagonal', p_bait_catch, p_diag_end, stick_r * 0.92, stick_r * 0.88, segs=10)
     register_part(diag, mat_wood, parts, smooth=True)
 
-    # 3. Horizontal bait stick notched across upright at z = p_bait_catch.z, extending under slab!
-    p_bait_l = Vector((p_bait_catch.x - stick_r * 2.5, stick_r * 0.9, p_bait_catch.z))
-    p_bait_r = Vector((ux + W * 0.16, stick_r * 0.9, p_bait_catch.z))
-    bait = create_stick_between('TriggerBaitStick', p_bait_l, p_bait_r, stick_r * 0.85, stick_r * 0.72, segs=10)
+    # 3. Truly horizontal bait stick notched across upright at z = bait_z
+    p_bait_l = Vector((p_bait_catch.x - stick_r * 2.5, stick_r * 0.85, bait_z))
+    p_bait_r = Vector((ux + W * 0.16, stick_r * 0.85, bait_z))
+    bait = create_stick_between('TriggerBaitStick', p_bait_l, p_bait_r, stick_r * 0.84, stick_r * 0.74, segs=10)
     register_part(bait, mat_wood, parts, smooth=True)
 
     # Small notched lashing collar / trigger cross-notch accent
@@ -1170,28 +1161,27 @@ def build_clothing(spec, dims):
     cloak = make_mesh_from_bm('CloakBody', bm)
     register_part(cloak, mat_cloth, parts, smooth=True)
 
-    # Sculpted domed cowl hood rising from collar (opening faces front -Y)
-    hood_h = H - cloak_h
-    hood_r = neck_r * 1.28
+    # Sculpted domed cowl hood tucked seamlessly into the collar (opening faces front -Y)
+    hood_base_z = cloak_h * 0.935
+    hood_h = H - hood_base_z
+    hood_r = neck_r * 1.32
     bm_h = bmesh.new()
     hu_n, hv_n = 12, 20
     ho_grid, hi_grid = [], []
     for ui in range(hu_n):
         u = ui / (hu_n - 1)  # 0=front rim arch, 1=back crown point
-        # Arch angle from bottom-left over top to bottom-right
         o_r, i_r = [], []
         for vi in range(hv_n):
             vf = vi / (hv_n - 1)
-            arch_a = -0.15 * math.pi + vf * 1.30 * math.pi
-            # Cross section narrows toward rear point
-            scale_u = math.sin((1.0 - u * 0.86) * math.pi * 0.5)
-            rx_h = hood_r * (0.95 * scale_u + 0.08)
-            rz_h = hood_h * (0.92 * scale_u + 0.08)
+            arch_a = -0.10 * math.pi + vf * 1.20 * math.pi
+            scale_u = math.sin((1.0 - u * 0.82) * math.pi * 0.5)
+            rx_h = hood_r * (0.96 * scale_u + 0.10)
+            rz_h = hood_h * (0.96 * scale_u + 0.08)
             x = rx_h * math.cos(arch_a)
-            z = cloak_h + rz_h * max(0.0, math.sin(arch_a)) + u * hood_h * 0.12
-            y = -hood_r * 0.65 + u * (hood_r * 1.95) - (1.0 - math.sin(max(0.0, min(math.pi, arch_a)))) * hood_r * 0.12
+            z = hood_base_z + rz_h * max(0.0, math.sin(arch_a)) + u * hood_h * 0.04
+            y = -hood_r * 0.62 + u * (hood_r * 1.85) - (1.0 - math.sin(max(0.0, min(math.pi, arch_a)))) * hood_r * 0.10
             o_r.append(bm_h.verts.new((x, y, z)))
-            i_r.append(bm_h.verts.new((x * 0.88, y + cloth_t * 0.6, max(cloak_h, z - cloth_t * 0.9))))
+            i_r.append(bm_h.verts.new((x * 0.88, y + cloth_t * 0.6, max(hood_base_z, z - cloth_t * 0.9))))
         ho_grid.append(o_r)
         hi_grid.append(i_r)
     for ui in range(hu_n - 1):
