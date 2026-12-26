@@ -1,6 +1,8 @@
 node_modules/
 cache/
 .local/
+.impeccable/
+logs/
 *.tmp
 .DS_Store
 __pycache__/

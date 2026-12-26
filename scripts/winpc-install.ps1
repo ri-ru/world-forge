@@ -20,17 +20,28 @@ if (-not $existingRule) {
 $logDir = Join-Path $RepoDir "logs"
 New-Item -ItemType Directory -Force -Path $logDir | Out-Null
 
-# 3. Check for NSSM (prefer existing install); else use Scheduled Task running at startup
-$nssm = Get-Command nssm -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source
-if (-not $nssm) {
+# 3. Check for NSSM (copy local nssm.exe into world-forge\.local\nssm.exe so service is self-contained)
+$localDir = Join-Path $RepoDir ".local"
+New-Item -ItemType Directory -Force -Path $localDir | Out-Null
+$localNssm = Join-Path $localDir "nssm.exe"
+$nssm = $null
+if (Test-Path $localNssm) {
+  $nssm = $localNssm
+} else {
   $candidates = @(
+    (Get-Command nssm -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source),
+    "C:\Users\jan\hcom-agents\city-light-eyes\.local\nssm.exe",
     "C:\opt\nssm\nssm.exe",
     "C:\ProgramData\chocolatey\bin\nssm.exe",
     "C:\Tools\nssm.exe",
     "C:\Users\jan\bin\nssm.exe"
   )
   foreach ($c in $candidates) {
-    if (Test-Path $c) { $nssm = $c; break }
+    if ($c -and (Test-Path $c)) {
+      Copy-Item -Path $c -Destination $localNssm -Force
+      $nssm = $localNssm
+      break
+    }
   }
 }
 
