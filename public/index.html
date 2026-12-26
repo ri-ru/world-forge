@@ -295,7 +295,7 @@
       <div class="status-pill" id="forgeStatus">Select an asset or edit JSON and click Forge.</div>
       <div id="previewBox" style="display:none;margin-top:4px;">
         <div class="dock-label" style="margin-bottom:6px;">Cycles RTX 5090 Studio Preview</div>
-        <img id="previewImg" alt="Studio preview" style="width:100%;border-radius:10px;border:1px solid var(--border);" />
+        <div id="previewHost"></div>
       </div>
     </div>
   </section>
@@ -466,9 +466,14 @@
         document.getElementById('specEditor').value = JSON.stringify(meta.spec, null, 2);
       }
       const pBox = document.getElementById('previewBox');
-      const pImg = document.getElementById('previewImg');
+      const pHost = document.getElementById('previewHost');
+      pHost.textContent = '';
       if (meta.previewUrl) {
-        pImg.src = meta.previewUrl;
+        const img = document.createElement('img');
+        img.src = meta.previewUrl;
+        img.alt = `${meta.label} studio preview`;
+        img.style.cssText = 'width:100%;border-radius:10px;border:1px solid var(--border);display:block;';
+        pHost.appendChild(img);
         pBox.style.display = 'block';
       } else {
         pBox.style.display = 'none';
@@ -503,8 +508,11 @@
         const btn = document.createElement('button');
         btn.className = 'asset-card' + (currentMeta?.specHash === item.specHash ? ' active' : '');
         btn.dataset.hash = item.specHash;
+        const thumbHtml = item.previewUrl
+          ? `<img class="asset-thumb" src="${item.previewUrl}" alt="${item.label}" />`
+          : `<div class="asset-thumb" aria-hidden="true"></div>`;
         btn.innerHTML = `
-          <img class="asset-thumb" src="${item.previewUrl || ''}" alt="" />
+          ${thumbHtml}
           <div class="asset-meta">
             <div class="asset-title">${item.label}</div>
             <div class="asset-sub">${item.kind} · ${item.triangles} tris</div>

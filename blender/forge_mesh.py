@@ -2182,7 +2182,7 @@ def render_studio_preview(objs: list, mn: Vector, mx: Vector, out_png: str):
 
     size = mx - mn
     center = (mn + mx) * 0.5
-    radius = max(0.04, size.length() * 0.5)
+    radius = max(0.04, size.length * 0.5)
 
     # Subtle matte warm plaster studio floor at Z = -0.0005
     floor_s = max(radius * 18.0, 2.0)
