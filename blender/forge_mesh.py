@@ -2008,25 +2008,23 @@ def count_triangles(objs: list) -> int:
 
 
 def normalize_and_ground(objs: list, dims_m: list, grip_hint: list):
-    """Scale cleanly to dims_m (preserving true circular proportions), center X/Y at 0, ground min_Z at 0."""
+    """Scale strictly to exact dims_m = [W, H, D] on all 3 axes, center X/Y at 0, ground min_Z at 0.
+    Must be called AFTER decimation so final exported GLB matches dimsM (<1mm) and baseCenter=(0,0,0)."""
     bpy.context.view_layer.update()
     mn, mx = compute_world_bounds(objs)
     size = mx - mn
     W, H, D = float(dims_m[0]), float(dims_m[1]), float(dims_m[2])
-    # Target Blender extents: X=W, Y=D, Z=H
+    # Target Blender extents: X=W, Y=D, Z=H (glTF Y-up: X=W, Y=H, Z=D)
     sx = W / max(size.x, 1e-5)
     sy = D / max(size.y, 1e-5)
     sz = H / max(size.z, 1e-5)
-    # Uniform scale to fit inside dimsM without warping circles/angles
-    s_uni = min(sx, sy, sz)
 
     cx = (mn.x + mx.x) * 0.5
     cy = (mn.y + mx.y) * 0.5
     min_z = mn.z
 
-    # Transform all objects around origin
     t_to_origin = Matrix.Translation((-cx, -cy, -min_z))
-    s_mat = Matrix.Diagonal((s_uni, s_uni, s_uni, 1.0))
+    s_mat = Matrix.Diagonal((sx, sy, sz, 1.0))
     xform = s_mat @ t_to_origin
 
     for obj in objs:
@@ -2039,9 +2037,15 @@ def normalize_and_ground(objs: list, dims_m: list, grip_hint: list):
     bpy.context.view_layer.objects.active = objs[0]
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
 
-    # Re-check and snap micro-drift to exact 0
+    # Re-check and snap any micro-drift to exact [W, H, D] and baseCenter (0, 0, 0)
     mn2, mx2 = compute_world_bounds(objs)
-    fix = Matrix.Translation((-(mn2.x + mx2.x) * 0.5, -(mn2.y + mx2.y) * 0.5, -mn2.z))
+    sz2 = mx2 - mn2
+    fsx = W / max(sz2.x, 1e-5)
+    fsy = D / max(sz2.y, 1e-5)
+    fsz = H / max(sz2.z, 1e-5)
+    fix = Matrix.Diagonal((fsx, fsy, fsz, 1.0)) @ Matrix.Translation(
+        (-(mn2.x + mx2.x) * 0.5, -(mn2.y + mx2.y) * 0.5, -mn2.z)
+    )
     for obj in objs:
         obj.matrix_world = fix @ obj.matrix_world
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
@@ -2053,11 +2057,16 @@ def normalize_and_ground(objs: list, dims_m: list, grip_hint: list):
     for obj in objs:
         paint_vertex_colors(obj, obj.get('forge_mat', 'wood'), mn3.z, final_h)
 
-    # Scale grip_hint cleanly into final glTF Y-up meters
+    # Scale grip_hint into final glTF Y-up meters and strictly clamp inside [-W/2..+W/2, 0..H, -D/2..+D/2]
+    gx = (float(grip_hint[0]) - cx) * sx
+    gy = (float(grip_hint[1]) - min_z) * sz
+    gz = (float(grip_hint[2]) + cy) * sy
+    half_w = (mx3.x - mn3.x) * 0.5
+    half_d = (mx3.y - mn3.y) * 0.5
     grip_out = [
-        round(max(-0.5 * (mx3.x - mn3.x), min(0.5 * (mx3.x - mn3.x), float(grip_hint[0]) * s_uni)), 4),
-        round(max(0.0, min(final_h, float(grip_hint[1]) * s_uni)), 4),
-        round(max(-0.5 * (mx3.y - mn3.y), min(0.5 * (mx3.y - mn3.y), float(grip_hint[2]) * s_uni)), 4),
+        round(max(-half_w, min(half_w, gx)), 4),
+        round(max(0.0, min(final_h, gy)), 4),
+        round(max(-half_d, min(half_d, gz)), 4),
     ]
     return mn3, mx3, grip_out
 
@@ -2282,8 +2291,10 @@ def main():
     if not parts:
         raise RuntimeError('Generator produced zero mesh objects')
 
-    mn, mx, grip_m = normalize_and_ground(parts, dims, grip_hint)
+    # Decimate FIRST, then normalize to exact dimsM and recenter base at (0, 0, 0) AFTER decimation!
     triangles = decimate_to_budget(parts, max_triangles)
+    mn, mx, grip_m = normalize_and_ground(parts, dims, grip_hint)
+    triangles = count_triangles(parts)
 
     os.makedirs(os.path.dirname(os.path.abspath(out_glb)), exist_ok=True)
     export_static_glb(parts, out_glb)

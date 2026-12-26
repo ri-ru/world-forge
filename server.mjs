@@ -11,6 +11,8 @@ import {
   inspectGlb,
   sha256Hex,
   clampMaxTriangles,
+  clampGripToBounds,
+  isGripInBounds,
   DEFAULT_MAX_TRIANGLES,
 } from './shared/spec-hash.js';
 
@@ -261,12 +263,23 @@ export function createForgeServer(options = {}) {
           throw new Error(`Post-export GLB gate failed: ${inspection.errors.join('; ')}`);
         }
 
-        // Verify base center tolerance: min Y near 0, X & Z centered near 0
+        // Verify base center tolerance: min Y = 0, X & Z centered at 0 (< 2mm)
         const [cx, minY, cz] = inspection.boundsM.baseCenter;
-        if (Math.abs(minY) > 0.005 || Math.abs(cx) > 0.01 || Math.abs(cz) > 0.01) {
+        if (Math.abs(minY) > 0.002 || Math.abs(cx) > 0.002 || Math.abs(cz) > 0.002) {
           throw new Error(
-            `Post-export baseCenter gate failed: baseCenter=[${cx}, ${minY}, ${cz}] (expected ~[0, 0, 0])`
+            `Post-export baseCenter gate failed: baseCenter=[${cx}, ${minY}, ${cz}] (expected [0, 0, 0] ± 0.002m)`
           );
+        }
+
+        // Verify all 3 dimsM axes match requested dimsM within 2mm
+        for (let axis = 0; axis < 3; axis++) {
+          const got = inspection.boundsM.size[axis];
+          const want = norm.dimsM[axis];
+          if (Math.abs(got - want) > 0.002) {
+            throw new Error(
+              `Post-export dimsM gate failed on axis ${axis}: got=${got}m, expected=${want}m (±0.002m)`
+            );
+          }
         }
 
         let blenderMeta = {};
@@ -277,6 +290,12 @@ export function createForgeServer(options = {}) {
         }
         if (blenderMeta.renderDevice) {
           lastDevice = blenderMeta.renderDevice;
+        }
+
+        const rawGrip = norm.gripM || blenderMeta.gripM || [0, Number((inspection.boundsM.size[1] * 0.5).toFixed(4)), 0];
+        const gripM = clampGripToBounds(rawGrip, inspection.boundsM);
+        if (!isGripInBounds(gripM, inspection.boundsM)) {
+          throw new Error(`Post-export gripM gate failed: gripM=${JSON.stringify(gripM)} outside boundsM`);
         }
 
         const elapsedMs = Date.now() - t0;
@@ -291,7 +310,7 @@ export function createForgeServer(options = {}) {
           label: norm.label,
           dimsM: norm.dimsM,
           massGrams: norm.massGrams,
-          gripM: norm.gripM || blenderMeta.gripM || [0, Number((inspection.boundsM.size[1] * 0.5).toFixed(4)), 0],
+          gripM,
           boundsM: inspection.boundsM,
           triangles: inspection.triangles,
           maxTriangles: triBudget,

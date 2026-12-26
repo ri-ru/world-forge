@@ -6,7 +6,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { inspectGlb, sha256Hex } from '../shared/spec-hash.js';
+import { inspectGlb, sha256Hex, isGripInBounds } from '../shared/spec-hash.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -27,7 +27,7 @@ export const SHOWCASE_SPECS = [
         { name: 'dry grass', role: 'body', massGrams: 380 },
         { name: 'sinew', role: 'binding', massGrams: 35 },
       ],
-      dimsM: [0.34, 0.14, 0.30],
+      dimsM: [0.34, 0.13, 0.28],
       massGrams: 415,
       properties: { tensile: 0.82 },
       shapeNotes: 'Coiled 3-strand twisted dry grass rope bundle cinched with sinew collar',
@@ -44,7 +44,7 @@ export const SHOWCASE_SPECS = [
         { name: 'leather', role: 'grip', massGrams: 60 },
         { name: 'twisted grass', role: 'string', massGrams: 28 },
       ],
-      dimsM: [0.36, 1.38, 0.08],
+      dimsM: [0.33, 1.38, 0.065],
       massGrams: 628,
       shapeNotes: 'Carved recurve hunting bow with reflexed siyah tips, leather grip wrap, and taut grass bowstring',
     },
@@ -59,7 +59,7 @@ export const SHOWCASE_SPECS = [
         { name: 'terracotta clay', role: 'body', massGrams: 2100 },
         { name: 'terracotta clay', role: 'handle', massGrams: 320 },
       ],
-      dimsM: [0.32, 0.46, 0.32],
+      dimsM: [0.31, 0.46, 0.27],
       massGrams: 2420,
       properties: { containerMl: 4800 },
       shapeNotes: 'Thick-walled hollow terracotta amphora with rolled rim, shoulder bead, and twin curved loop handles',
@@ -75,7 +75,7 @@ export const SHOWCASE_SPECS = [
         { name: 'reed', role: 'body', massGrams: 620 },
         { name: 'willow wood', role: 'handle', massGrams: 240 },
       ],
-      dimsM: [0.42, 0.44, 0.42],
+      dimsM: [0.42, 0.42, 0.41],
       massGrams: 860,
       properties: { containerMl: 9500 },
       shapeNotes: 'Flared woven reed harvest basket with radial warp ribs, braided weft rings, and arched carrying handle',
@@ -92,7 +92,7 @@ export const SHOWCASE_SPECS = [
         { name: 'ash wood', role: 'frame', massGrams: 320 },
         { name: 'hemp cord', role: 'snare', massGrams: 45 },
       ],
-      dimsM: [0.64, 0.38, 0.48],
+      dimsM: [0.54, 0.38, 0.46],
       massGrams: 5165,
       shapeNotes: 'Figure-4 notched wooden deadfall trigger propping flat beveled stone slab with pegged cordage snare loop',
     },
@@ -108,7 +108,7 @@ export const SHOWCASE_SPECS = [
         { name: 'oak wood', role: 'frame', massGrams: 8500 },
         { name: 'hemp rope', role: 'binding', massGrams: 2400 },
       ],
-      dimsM: [2.40, 0.38, 1.35],
+      dimsM: [2.34, 0.34, 1.35],
       massGrams: 82900,
       properties: { buoyancy: 0.94 },
       shapeNotes: '6 parallel bark logs with chamfered prow ends, 2 transverse hardwood cross-beams, braided lashings, and steering paddle',
@@ -125,7 +125,7 @@ export const SHOWCASE_SPECS = [
         { name: 'leather', role: 'trim', massGrams: 190 },
         { name: 'hemp cord', role: 'cord', massGrams: 35 },
       ],
-      dimsM: [0.76, 1.36, 0.62],
+      dimsM: [0.73, 1.36, 0.56],
       massGrams: 1375,
       shapeNotes: 'Draped standing hooded cloak with pleated hem, open front lapels, leather shoulder yoke, and knotted tie-cord',
     },
@@ -140,7 +140,7 @@ export const SHOWCASE_SPECS = [
         { name: 'oak hardwood', role: 'body', massGrams: 9200 },
         { name: 'forged iron', role: 'rim', massGrams: 4600 },
       ],
-      dimsM: [0.84, 0.84, 0.24],
+      dimsM: [0.84, 0.84, 0.15],
       massGrams: 13800,
       shapeNotes: '8-spoke wooden cart wheel with chamfered felloe, riveted forged iron outer tire, and iron-banded hollow hub',
     },
@@ -156,7 +156,7 @@ export const SHOWCASE_SPECS = [
         { name: 'knapped flint', role: 'head', massGrams: 540 },
         { name: 'rawhide leather', role: 'binding', massGrams: 95 },
       ],
-      dimsM: [0.28, 0.68, 0.08],
+      dimsM: [0.27, 0.68, 0.065],
       massGrams: 1315,
       properties: { sharpness: 0.78 },
       shapeNotes: 'Curved hardwood haft with knapped double-beveled flint blade and cross-hatched rawhide X-lashing',
@@ -189,7 +189,7 @@ export const SHOWCASE_SPECS = [
         { name: 'dry grass', role: 'weft', massGrams: 950 },
         { name: 'leather', role: 'border', massGrams: 260 },
       ],
-      dimsM: [1.45, 0.045, 0.92],
+      dimsM: [1.45, 0.034, 0.92],
       massGrams: 2410,
       shapeNotes: 'Flat over-under woven reed and grass mat with braided leather border and whip-stitched edge loops',
     },
@@ -204,7 +204,7 @@ export const SHOWCASE_SPECS = [
         { name: 'hardwood', role: 'body', massGrams: 148 },
         { name: 'sinew', role: 'binding', massGrams: 14 },
       ],
-      dimsM: [0.44, 0.042, 0.042],
+      dimsM: [0.44, 0.04, 0.04],
       massGrams: 162,
       shapeNotes: 'Open-ended Tier 2 declarative JSON recipe: transverse wooden flute with hollow axial bore, embouchure lip plate, 6 circular finger holes, and sinew bindings',
       recipe: {
@@ -288,6 +288,20 @@ async function main() {
     if (localSha !== data.glbSha256) {
       throw new Error(`glbSha256 mismatch for ${item.slug}: ${localSha} != ${data.glbSha256}`);
     }
+    // Verify exact 3-axis dimsM match (<= 2mm), baseCenter (0,0,0) (<= 1mm), and gripM strictly in bounds
+    for (let i = 0; i < 3; i++) {
+      const diff = Math.abs(check.boundsM.size[i] - item.spec.dimsM[i]);
+      if (diff > 0.002) {
+        throw new Error(`dimsM mismatch on ${item.slug} axis ${i}: got=${check.boundsM.size[i]}, want=${item.spec.dimsM[i]}`);
+      }
+      const cOff = Math.abs(check.boundsM.baseCenter[i]);
+      if (cOff > 0.001) {
+        throw new Error(`baseCenter drift on ${item.slug} axis ${i}: ${check.boundsM.baseCenter[i]}`);
+      }
+    }
+    if (!isGripInBounds(data.gripM, check.boundsM)) {
+      throw new Error(`gripM out of bounds on ${item.slug}: gripM=${JSON.stringify(data.gripM)}, bounds=${JSON.stringify(check.boundsM)}`);
+    }
 
     // Download 512x512 preview PNG
     const previewFile = path.join(PREVIEW_DIR, `${item.slug}.png`);
@@ -304,6 +318,8 @@ async function main() {
       label: item.spec.label,
       specHash: data.specHash,
       glbSha256: data.glbSha256,
+      dimsM: item.spec.dimsM,
+      gripM: data.gripM,
       triangles: data.triangles,
       boundsM: check.boundsM,
       bytes: data.bytes,

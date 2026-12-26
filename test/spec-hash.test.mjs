@@ -9,6 +9,8 @@ import {
   validateSpec,
   specHash,
   inspectGlb,
+  clampGripToBounds,
+  isGripInBounds,
 } from '../shared/spec-hash.js';
 import { createForgeServer } from '../server.mjs';
 
@@ -188,6 +190,11 @@ test('inspectGlb validates clean glTF 2.0 GLB and rejects animations, external U
 
   const overBudget = inspectGlb(goodGlb, { maxTriangles: 0 });
   assert.equal(overBudget.valid, false);
+
+  const clampedGrip = clampGripToBounds([9.9, -2.0, 0.1], res.boundsM);
+  assert.deepEqual(clampedGrip, [0.25, 0, 0.1]);
+  assert.equal(isGripInBounds(clampedGrip, res.boundsM), true);
+  assert.equal(isGripInBounds([0.9, 0.2, 0], res.boundsM), false);
 });
 
 test('HTTP server validates specs, caches forged GLBs, serves /health, /catalog, /assets, and enforces gates', async () => {

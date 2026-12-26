@@ -407,6 +407,25 @@ export function sha256Hex(buffer) {
   return createHash('sha256').update(buffer).digest('hex');
 }
 
+export function clampGripToBounds(gripM, boundsM) {
+  if (!boundsM || !Array.isArray(boundsM.min) || !Array.isArray(boundsM.max)) {
+    return Array.isArray(gripM) ? gripM.map((v) => roundDp(Number(v) || 0, 4)) : [0, 0, 0];
+  }
+  const raw = Array.isArray(gripM) && gripM.length === 3
+    ? gripM
+    : [0, (boundsM.min[1] + boundsM.max[1]) * 0.5, 0];
+  return [0, 1, 2].map((i) => roundDp(clamp(Number(raw[i]) || 0, boundsM.min[i], boundsM.max[i]), 4));
+}
+
+export function isGripInBounds(gripM, boundsM, eps = 1e-4) {
+  if (!Array.isArray(gripM) || gripM.length !== 3 || !boundsM) return false;
+  for (let i = 0; i < 3; i++) {
+    if (!Number.isFinite(gripM[i])) return false;
+    if (gripM[i] < boundsM.min[i] - eps || gripM[i] > boundsM.max[i] + eps) return false;
+  }
+  return true;
+}
+
 // 4x4 column-major matrix math for node transform bounds evaluation
 function mat4Identity() {
   return [
