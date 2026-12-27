@@ -1717,30 +1717,16 @@ def build_clothing(spec, dims):
         strap_r = max(0.005, min(W, D) * 0.048)
 
         # Rounded gusseted bag body standing cleanly on Z=0
-        body_bevel = min(bag_d * 0.28, bag_w * 0.10)
+        body_bevel = min(bag_d * 0.26, bag_w * 0.10)
         body = create_box('SatchelBody', (bag_w, bag_d, bag_h),
                           loc=(0.0, 0.0, bag_h * 0.5), bevel=body_bevel, segments=3)
         register_part(body, mat_bag, parts, smooth=True)
 
-        # Snug stitched side welt piping hugging the gusset perimeter (rounded corners matching body bevel)
-        welt_r = max(0.0032, bag_d * 0.042)
-        wx_edge = bag_w * 0.50 - welt_r * 0.25
-        wz_bot = welt_r * 1.15
-        cr_w = body_bevel * 0.92
-        for wy_sgn in (-1, 1):
-            wy = wy_sgn * (bag_d * 0.50 - body_bevel * 0.55)
-            w_pts = [(-wx_edge, wy, bag_h * 0.84), (-wx_edge, wy, wz_bot + cr_w)]
-            # Bottom-left rounded corner
-            for k in range(1, 5):
-                a = math.pi + (k / 4.0) * (math.pi * 0.5)
-                w_pts.append((-(wx_edge - cr_w) + cr_w * math.cos(a), wy, (wz_bot + cr_w) + cr_w * math.sin(a)))
-            # Bottom-right rounded corner
-            for k in range(5):
-                a = math.pi * 1.5 + (k / 4.0) * (math.pi * 0.5)
-                w_pts.append(((wx_edge - cr_w) + cr_w * math.cos(a), wy, (wz_bot + cr_w) + cr_w * math.sin(a)))
-            w_pts.append((wx_edge, wy, bag_h * 0.84))
-            welt = create_tube(f'SatchelWelt_{wy_sgn}', w_pts, welt_r, sides=6)
-            register_part(welt, mat_cord, parts, smooth=True)
+        # Flush stitched side gusset accent bands embedded cleanly into left/right bag flanks
+        for sx in (-1, 1):
+            gusset_band = create_box(f'SatchelGusset_{sx}', (bag_w * 0.04, bag_d * 0.72, bag_h * 0.76),
+                                     loc=(sx * (bag_w * 0.485), 0.0, bag_h * 0.48), bevel=bag_d * 0.05)
+            register_part(gusset_band, mat_strap, parts, smooth=True)
 
         # Sculpted curved fold-over front flap draping over top and down -Y face
         flap_t = max(0.007, bag_d * 0.12)
@@ -3108,9 +3094,9 @@ def build_mortar(spec, dims):
         arch_hood = make_mesh_from_bm('KilnFireboxArch', bm_a)
         register_part(arch_hood, mat_clay, parts, smooth=True)
 
-        # Flat-bottomed dark recessed firebox back-wall set neatly inside tunnel arch (reads cleanly as hollow firebox mouth)
+        # Flat-bottomed dark recessed firebox back-wall set cleanly inside tunnel arch in front of dome wall
         bm_fb = bmesh.new()
-        fb_y_wall = fb_y0 - dome_r * 0.10
+        fb_y_wall = cy - dome_r * 1.03
         fb_arc_vs = []
         for k in range(a_n):
             ang = math.pi * k / (a_n - 1)
