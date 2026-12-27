@@ -25,76 +25,162 @@ from mathutils import Euler, Matrix, Vector
 # ---------------------------------------------------------------------------
 
 MATERIAL_PRESETS = {
-    'wood':     {'rgb': (0.48, 0.30, 0.16), 'rgb2': (0.31, 0.18, 0.09), 'rough': 0.72, 'metal': 0.00, 'pattern': 'wood'},
-    'hardwood': {'rgb': (0.40, 0.23, 0.12), 'rgb2': (0.24, 0.13, 0.06), 'rough': 0.66, 'metal': 0.00, 'pattern': 'wood'},
-    'endgrain': {'rgb': (0.68, 0.51, 0.32), 'rgb2': (0.50, 0.35, 0.19), 'rough': 0.78, 'metal': 0.00, 'pattern': 'rings'},
-    'bark':     {'rgb': (0.27, 0.19, 0.12), 'rgb2': (0.16, 0.11, 0.07), 'rough': 0.88, 'metal': 0.00, 'pattern': 'bark'},
-    'reed':     {'rgb': (0.71, 0.57, 0.31), 'rgb2': (0.53, 0.40, 0.19), 'rough': 0.68, 'metal': 0.00, 'pattern': 'fiber'},
-    'grass':    {'rgb': (0.68, 0.56, 0.32), 'rgb2': (0.49, 0.39, 0.20), 'rough': 0.84, 'metal': 0.00, 'pattern': 'fiber'},
-    'cord':     {'rgb': (0.64, 0.51, 0.30), 'rgb2': (0.43, 0.33, 0.17), 'rough': 0.86, 'metal': 0.00, 'pattern': 'fiber'},
-    'sinew':    {'rgb': (0.58, 0.44, 0.28), 'rgb2': (0.39, 0.27, 0.15), 'rough': 0.74, 'metal': 0.00, 'pattern': 'fiber'},
-    'clay':     {'rgb': (0.67, 0.32, 0.19), 'rgb2': (0.47, 0.20, 0.11), 'rough': 0.68, 'metal': 0.00, 'pattern': 'clay'},
-    'stone':    {'rgb': (0.44, 0.44, 0.43), 'rgb2': (0.28, 0.28, 0.27), 'rough': 0.82, 'metal': 0.00, 'pattern': 'stone'},
-    'flint':    {'rgb': (0.27, 0.30, 0.34), 'rgb2': (0.16, 0.18, 0.22), 'rough': 0.46, 'metal': 0.04, 'pattern': 'stone'},
-    'iron':     {'rgb': (0.26, 0.28, 0.30), 'rgb2': (0.16, 0.17, 0.19), 'rough': 0.38, 'metal': 0.86, 'pattern': 'metal'},
-    'bronze':   {'rgb': (0.58, 0.42, 0.20), 'rgb2': (0.38, 0.26, 0.11), 'rough': 0.34, 'metal': 0.84, 'pattern': 'metal'},
-    'leather':  {'rgb': (0.38, 0.21, 0.11), 'rgb2': (0.23, 0.12, 0.06), 'rough': 0.64, 'metal': 0.00, 'pattern': 'leather'},
-    'cloth':    {'rgb': (0.36, 0.40, 0.33), 'rgb2': (0.24, 0.27, 0.22), 'rough': 0.90, 'metal': 0.00, 'pattern': 'cloth'},
-    'linen':    {'rgb': (0.68, 0.62, 0.52), 'rgb2': (0.52, 0.46, 0.37), 'rough': 0.88, 'metal': 0.00, 'pattern': 'cloth'},
-    'feather':  {'rgb': (0.78, 0.73, 0.63), 'rgb2': (0.52, 0.47, 0.38), 'rough': 0.76, 'metal': 0.00, 'pattern': 'fiber'},
-    'resin':    {'rgb': (0.16, 0.12, 0.09), 'rgb2': (0.08, 0.06, 0.05), 'rough': 0.42, 'metal': 0.00, 'pattern': 'stone'},
-    'bone':     {'rgb': (0.85, 0.80, 0.69), 'rgb2': (0.67, 0.60, 0.48), 'rough': 0.42, 'metal': 0.00, 'pattern': 'stone'},
-    'glass':    {'rgb': (0.76, 0.88, 0.90), 'rgb2': (0.56, 0.72, 0.76), 'rough': 0.10, 'metal': 0.06, 'pattern': 'metal'},
-    'glaze':    {'rgb': (0.54, 0.39, 0.22), 'rgb2': (0.34, 0.22, 0.12), 'rough': 0.26, 'metal': 0.02, 'pattern': 'clay'},
+    'wood':          {'rgb': (0.48, 0.30, 0.16), 'rgb2': (0.31, 0.18, 0.09), 'rough': 0.72, 'metal': 0.00, 'pattern': 'wood'},
+    'hardwood':      {'rgb': (0.40, 0.23, 0.12), 'rgb2': (0.24, 0.13, 0.06), 'rough': 0.66, 'metal': 0.00, 'pattern': 'wood'},
+    'ebony':         {'rgb': (0.17, 0.12, 0.09), 'rgb2': (0.09, 0.06, 0.05), 'rough': 0.54, 'metal': 0.00, 'pattern': 'wood'},
+    'cork':          {'rgb': (0.64, 0.47, 0.29), 'rgb2': (0.47, 0.32, 0.18), 'rough': 0.86, 'metal': 0.00, 'pattern': 'bark'},
+    'endgrain':      {'rgb': (0.68, 0.51, 0.32), 'rgb2': (0.50, 0.35, 0.19), 'rough': 0.78, 'metal': 0.00, 'pattern': 'rings'},
+    'bark':          {'rgb': (0.27, 0.19, 0.12), 'rgb2': (0.16, 0.11, 0.07), 'rough': 0.88, 'metal': 0.00, 'pattern': 'bark'},
+    'reed':          {'rgb': (0.71, 0.57, 0.31), 'rgb2': (0.53, 0.40, 0.19), 'rough': 0.68, 'metal': 0.00, 'pattern': 'fiber'},
+    'grass':         {'rgb': (0.68, 0.56, 0.32), 'rgb2': (0.49, 0.39, 0.20), 'rough': 0.84, 'metal': 0.00, 'pattern': 'fiber'},
+    'cord':          {'rgb': (0.64, 0.51, 0.30), 'rgb2': (0.43, 0.33, 0.17), 'rough': 0.86, 'metal': 0.00, 'pattern': 'fiber'},
+    'sinew':         {'rgb': (0.58, 0.44, 0.28), 'rgb2': (0.39, 0.27, 0.15), 'rough': 0.74, 'metal': 0.00, 'pattern': 'fiber'},
+    'clay':          {'rgb': (0.67, 0.32, 0.19), 'rgb2': (0.47, 0.20, 0.11), 'rough': 0.68, 'metal': 0.00, 'pattern': 'clay'},
+    'stone':         {'rgb': (0.44, 0.44, 0.43), 'rgb2': (0.28, 0.28, 0.27), 'rough': 0.82, 'metal': 0.00, 'pattern': 'stone'},
+    'marble':        {'rgb': (0.86, 0.84, 0.80), 'rgb2': (0.68, 0.66, 0.63), 'rough': 0.34, 'metal': 0.00, 'pattern': 'stone', 'coat': 0.30},
+    'flint':         {'rgb': (0.27, 0.30, 0.34), 'rgb2': (0.16, 0.18, 0.22), 'rough': 0.46, 'metal': 0.04, 'pattern': 'stone'},
+    'iron':          {'rgb': (0.26, 0.28, 0.30), 'rgb2': (0.16, 0.17, 0.19), 'rough': 0.38, 'metal': 0.86, 'pattern': 'metal'},
+    'cast_iron':     {'rgb': (0.16, 0.17, 0.18), 'rgb2': (0.09, 0.10, 0.11), 'rough': 0.56, 'metal': 0.78, 'pattern': 'metal'},
+    'silver':        {'rgb': (0.78, 0.80, 0.82), 'rgb2': (0.58, 0.61, 0.64), 'rough': 0.24, 'metal': 0.92, 'pattern': 'metal'},
+    'bronze':        {'rgb': (0.58, 0.42, 0.20), 'rgb2': (0.38, 0.26, 0.11), 'rough': 0.34, 'metal': 0.84, 'pattern': 'metal'},
+    'brass':         {'rgb': (0.82, 0.66, 0.28), 'rgb2': (0.60, 0.45, 0.16), 'rough': 0.26, 'metal': 0.90, 'pattern': 'metal'},
+    'copper':        {'rgb': (0.80, 0.43, 0.25), 'rgb2': (0.56, 0.26, 0.14), 'rough': 0.28, 'metal': 0.90, 'pattern': 'metal'},
+    'gold':          {'rgb': (0.92, 0.75, 0.26), 'rgb2': (0.72, 0.54, 0.14), 'rough': 0.22, 'metal': 0.94, 'pattern': 'metal'},
+    'leather':       {'rgb': (0.38, 0.21, 0.11), 'rgb2': (0.23, 0.12, 0.06), 'rough': 0.64, 'metal': 0.00, 'pattern': 'leather'},
+    'rubber':        {'rgb': (0.14, 0.14, 0.15), 'rgb2': (0.08, 0.08, 0.09), 'rough': 0.78, 'metal': 0.00, 'pattern': 'leather'},
+    'cloth':         {'rgb': (0.36, 0.40, 0.33), 'rgb2': (0.24, 0.27, 0.22), 'rough': 0.90, 'metal': 0.00, 'pattern': 'cloth'},
+    'cloth_red':     {'rgb': (0.66, 0.16, 0.15), 'rgb2': (0.44, 0.09, 0.09), 'rough': 0.74, 'metal': 0.00, 'pattern': 'cloth'},
+    'cloth_blue':    {'rgb': (0.20, 0.30, 0.50), 'rgb2': (0.12, 0.19, 0.34), 'rough': 0.78, 'metal': 0.00, 'pattern': 'cloth'},
+    'cloth_green':   {'rgb': (0.22, 0.40, 0.26), 'rgb2': (0.14, 0.27, 0.17), 'rough': 0.82, 'metal': 0.00, 'pattern': 'cloth'},
+    'cloth_ochre':   {'rgb': (0.76, 0.58, 0.20), 'rgb2': (0.56, 0.40, 0.12), 'rough': 0.80, 'metal': 0.00, 'pattern': 'cloth'},
+    'cloth_dark':    {'rgb': (0.18, 0.18, 0.20), 'rgb2': (0.10, 0.10, 0.12), 'rough': 0.86, 'metal': 0.00, 'pattern': 'cloth'},
+    'cloth_white':   {'rgb': (0.84, 0.81, 0.75), 'rgb2': (0.70, 0.67, 0.61), 'rough': 0.84, 'metal': 0.00, 'pattern': 'cloth'},
+    'linen':         {'rgb': (0.68, 0.62, 0.52), 'rgb2': (0.52, 0.46, 0.37), 'rough': 0.88, 'metal': 0.00, 'pattern': 'cloth'},
+    'paper':         {'rgb': (0.86, 0.79, 0.65), 'rgb2': (0.74, 0.66, 0.52), 'rough': 0.80, 'metal': 0.00, 'pattern': 'cloth'},
+    'feather':       {'rgb': (0.78, 0.73, 0.63), 'rgb2': (0.52, 0.47, 0.38), 'rough': 0.76, 'metal': 0.00, 'pattern': 'fiber'},
+    'resin':         {'rgb': (0.16, 0.12, 0.09), 'rgb2': (0.08, 0.06, 0.05), 'rough': 0.42, 'metal': 0.00, 'pattern': 'stone'},
+    'wax':           {'rgb': (0.82, 0.65, 0.28), 'rgb2': (0.64, 0.46, 0.16), 'rough': 0.44, 'metal': 0.00, 'pattern': 'stone'},
+    'charcoal':      {'rgb': (0.11, 0.10, 0.10), 'rgb2': (0.05, 0.05, 0.05), 'rough': 0.94, 'metal': 0.00, 'pattern': 'stone'},
+    'ember':         {'rgb': (0.88, 0.26, 0.06), 'rgb2': (0.22, 0.07, 0.04), 'rough': 0.82, 'metal': 0.00, 'pattern': 'stone', 'emission': (0.95, 0.28, 0.04), 'emission_strength': 1.5},
+    'bone':          {'rgb': (0.85, 0.80, 0.69), 'rgb2': (0.67, 0.60, 0.48), 'rough': 0.42, 'metal': 0.00, 'pattern': 'stone'},
+    'glass':         {'rgb': (0.76, 0.88, 0.90), 'rgb2': (0.56, 0.72, 0.76), 'rough': 0.05, 'metal': 0.02, 'pattern': 'metal', 'alpha': 0.22, 'coat': 1.00, 'ior': 1.50},
+    'water':         {'rgb': (0.26, 0.58, 0.68), 'rgb2': (0.14, 0.38, 0.48), 'rough': 0.06, 'metal': 0.02, 'pattern': 'metal', 'alpha': 0.72, 'coat': 0.85, 'ior': 1.33},
+    'glaze':         {'rgb': (0.54, 0.39, 0.22), 'rgb2': (0.34, 0.22, 0.12), 'rough': 0.26, 'metal': 0.02, 'pattern': 'clay', 'coat': 0.55},
+    'porcelain':     {'rgb': (0.91, 0.89, 0.85), 'rgb2': (0.81, 0.79, 0.74), 'rough': 0.16, 'metal': 0.00, 'pattern': 'clay', 'coat': 0.60},
+    'ceramic_blue':  {'rgb': (0.28, 0.48, 0.64), 'rgb2': (0.18, 0.34, 0.49), 'rough': 0.20, 'metal': 0.00, 'pattern': 'clay', 'coat': 0.58},
+    'ceramic_green': {'rgb': (0.44, 0.62, 0.52), 'rgb2': (0.30, 0.46, 0.37), 'rough': 0.20, 'metal': 0.00, 'pattern': 'clay', 'coat': 0.58},
 }
 
 
 def resolve_material_preset(name_hint: str) -> str:
-    s = (name_hint or '').lower()
-    if any(k in s for k in ('glass', 'crystal', 'mica', 'pane')):
+    s = (name_hint or '').strip().lower()
+    if s in MATERIAL_PRESETS:
+        return s
+    if any(k in s for k in ('ember', 'glowing coal', 'hot coal', 'burning coal')):
+        return 'ember'
+    if any(k in s for k in ('water', 'liquid', 'aqua')):
+        return 'water'
+    if any(k in s for k in ('glass', 'crystal', 'mica', 'pane', 'lens')):
         return 'glass'
     if any(k in s for k in ('bone', 'ivory', 'antler', 'horn', 'tusk')):
         return 'bone'
-    if any(k in s for k in ('glaze', 'glazed', 'stoneware', 'porcelain')):
+    if any(k in s for k in ('porcelain', 'china', 'white ceramic', 'ivory ceramic', 'cream ceramic')):
+        return 'porcelain'
+    if any(k in s for k in ('blue ceramic', 'cobalt', 'delft', 'ceramic_blue')):
+        return 'ceramic_blue'
+    if any(k in s for k in ('celadon', 'jade', 'green ceramic', 'ceramic_green')):
+        return 'ceramic_green'
+    if any(k in s for k in ('glaze', 'glazed', 'stoneware')):
         return 'glaze'
     if any(k in s for k in ('flint', 'obsidian', 'chert')):
         return 'flint'
+    if any(k in s for k in ('cast iron', 'cast_iron', 'stove iron', 'wrought iron', 'black iron')):
+        return 'cast_iron'
+    if any(k in s for k in ('copper',)):
+        return 'copper'
+    if any(k in s for k in ('brass',)):
+        return 'brass'
+    if any(k in s for k in ('gold', 'gilt', 'gilded')):
+        return 'gold'
+    if any(k in s for k in ('bronze',)):
+        return 'bronze'
     if any(k in s for k in ('iron', 'steel', 'metal', 'forged')):
         return 'iron'
-    if any(k in s for k in ('bronze', 'copper', 'brass', 'gold')):
-        return 'bronze'
+    if any(k in s for k in ('silver', 'chrome', 'aluminum', 'aluminium', 'pewter', 'tin', 'nickel', 'stainless', 'wire')):
+        return 'silver'
     if any(k in s for k in ('clay', 'terracotta', 'ceramic', 'pottery', 'earthenware', 'mudbrick', 'adobe', 'brick')):
         return 'clay'
+    if any(k in s for k in ('marble', 'alabaster', 'plaster', 'limestone', 'chalk')):
+        return 'marble'
     if any(k in s for k in ('stone', 'granite', 'basalt', 'slate', 'rock', 'pebble', 'sandstone')):
         return 'stone'
+    if any(k in s for k in ('rubber', 'vulcanized')):
+        return 'rubber'
     if any(k in s for k in ('leather', 'hide', 'rawhide', 'suede', 'buckskin')):
         return 'leather'
+    if any(k in s for k in ('cork',)):
+        return 'cork'
+    if any(k in s for k in ('ebony', 'charred wood', 'dark wood', 'black wood')):
+        return 'ebony'
     if any(k in s for k in ('bark',)):
         return 'bark'
     if any(k in s for k in ('reed', 'bamboo', 'cane', 'wicker', 'willow')):
         return 'reed'
     if any(k in s for k in ('grass', 'straw', 'hay')):
         return 'grass'
+    if any(k in s for k in ('oilpaper', 'parchment', 'vellum', 'paper', 'scroll')):
+        return 'paper'
+    # Color-qualified fabrics/silks/cloth before generic cloth/linen
+    if any(k in s for k in ('cloth', 'silk', 'satin', 'velvet', 'fabric', 'wool', 'canvas', 'linen', 'cotton', 'felt', 'sail', 'parasol', 'umbrella')):
+        if any(c in s for c in ('red', 'crimson', 'scarlet', 'burgundy', 'maroon', 'ruby')):
+            return 'cloth_red'
+        if any(c in s for c in ('blue', 'indigo', 'navy', 'cobalt', 'azure')):
+            return 'cloth_blue'
+        if any(c in s for c in ('green', 'emerald', 'forest', 'sage', 'olive')):
+            return 'cloth_green'
+        if any(c in s for c in ('yellow', 'ochre', 'saffron', 'mustard', 'gold')):
+            return 'cloth_ochre'
+        if any(c in s for c in ('black', 'dark', 'charcoal')):
+            return 'cloth_dark'
+        if any(c in s for c in ('white', 'cream', 'ivory')):
+            return 'cloth_white'
     if any(k in s for k in ('linen', 'canvas', 'cotton')):
         return 'linen'
-    if any(k in s for k in ('cloth', 'wool', 'fabric', 'woven', 'felt', 'cloak', 'tunic')):
+    if any(k in s for k in ('cloth', 'wool', 'fabric', 'woven', 'felt', 'cloak', 'tunic', 'silk', 'satin', 'velvet', 'sail')):
         return 'cloth'
     if any(k in s for k in ('sinew', 'tendon', 'gut')):
         return 'sinew'
-    if any(k in s for k in ('rope', 'cord', 'twine', 'hemp', 'fiber', 'string', 'jute', 'lashing')):
+    if any(k in s for k in ('rope', 'cord', 'twine', 'hemp', 'fiber', 'string', 'jute', 'lashing', 'line')):
         return 'cord'
     if any(k in s for k in ('feather', 'leaf', 'quill')):
         return 'feather'
-    if any(k in s for k in ('resin', 'pitch', 'tar', 'charcoal')):
+    if any(k in s for k in ('charcoal', 'coal', 'soot')):
+        return 'charcoal'
+    if any(k in s for k in ('wax', 'beeswax', 'amber', 'candle')):
+        return 'wax'
+    if any(k in s for k in ('resin', 'pitch', 'tar')):
         return 'resin'
-    if any(k in s for k in ('oak', 'ash', 'hickory', 'walnut', 'hardwood', 'yew', 'cedar', 'elm')):
+    if any(k in s for k in ('oak', 'ash', 'hickory', 'walnut', 'hardwood', 'yew', 'cedar', 'elm', 'mahogany', 'teak')):
         return 'hardwood'
     if any(k in s for k in ('endgrain',)):
         return 'endgrain'
+    # Standalone color hints when material noun is omitted (e.g. "red", "blue", "black", "white")
+    if any(c in s for c in ('red', 'crimson', 'scarlet')):
+        return 'cloth_red'
+    if any(c in s for c in ('blue', 'indigo', 'navy')):
+        return 'cloth_blue'
+    if any(c in s for c in ('green', 'emerald')):
+        return 'cloth_green'
+    if any(c in s for c in ('yellow', 'ochre')):
+        return 'cloth_ochre'
+    if any(c in s for c in ('black',)):
+        return 'charcoal'
+    if any(c in s for c in ('white', 'cream')):
+        return 'porcelain'
     return 'wood'
 
 
-METAL_KEYWORDS = ('iron', 'steel', 'bronze', 'copper', 'brass', 'metal', 'forged', 'gold', 'silver', 'tin', 'pewter')
+METAL_KEYWORDS = ('iron', 'steel', 'bronze', 'copper', 'brass', 'metal', 'forged', 'gold', 'silver', 'tin', 'pewter', 'chrome', 'aluminum', 'aluminium', 'nickel', 'wire')
 
 
 def spec_has_metal(spec: dict) -> bool:
@@ -168,6 +254,23 @@ def get_material(preset_key: str) -> bpy.types.Material:
     bsdf.location = (100, 0)
     bsdf.inputs['Metallic'].default_value = cfg['metal']
     bsdf.inputs['Roughness'].default_value = cfg['rough']
+
+    if 'ior' in cfg and 'IOR' in bsdf.inputs:
+        bsdf.inputs['IOR'].default_value = cfg['ior']
+    if 'coat' in cfg and 'Coat Weight' in bsdf.inputs:
+        bsdf.inputs['Coat Weight'].default_value = cfg['coat']
+        if 'Coat Roughness' in bsdf.inputs:
+            bsdf.inputs['Coat Roughness'].default_value = min(0.15, cfg['rough'] * 0.5)
+    if 'alpha' in cfg and 'Alpha' in bsdf.inputs:
+        bsdf.inputs['Alpha'].default_value = cfg['alpha']
+        try:
+            mat.blend_method = 'BLEND'
+        except Exception:
+            pass
+    if 'emission' in cfg and 'Emission Color' in bsdf.inputs and 'Emission Strength' in bsdf.inputs:
+        ec = cfg['emission']
+        bsdf.inputs['Emission Color'].default_value = (ec[0], ec[1], ec[2], 1.0)
+        bsdf.inputs['Emission Strength'].default_value = cfg.get('emission_strength', 1.0)
 
     vcol = nt.nodes.new('ShaderNodeVertexColor')
     vcol.layer_name = 'Color'
@@ -332,15 +435,21 @@ def make_mesh_from_bm(name: str, bm: bmesh.types.BMesh) -> bpy.types.Object:
 
 
 def create_box(name, size, loc=(0, 0, 0), rot=(0, 0, 0), bevel=0.0, segments=2):
+    safe_size = (
+        max(1e-4, abs(float(size[0]))),
+        max(1e-4, abs(float(size[1]))),
+        max(1e-4, abs(float(size[2]))),
+    )
     bm = bmesh.new()
     bmesh.ops.create_cube(bm, size=1.0)
-    bmesh.ops.scale(bm, vec=Vector(size), verts=bm.verts)
+    bmesh.ops.scale(bm, vec=Vector(safe_size), verts=bm.verts)
     if bevel > 0.0:
         bmesh.ops.bevel(
             bm,
             geom=list(bm.edges),
-            offset=min(bevel, min(size) * 0.42),
-            segments=segments,
+            offset=min(float(bevel), min(safe_size) * 0.42),
+            segments=max(1, min(6, int(segments))),
+            profile=0.5,
             affect='EDGES',
             clamp_overlap=True,
         )
@@ -351,20 +460,24 @@ def create_box(name, size, loc=(0, 0, 0), rot=(0, 0, 0), bevel=0.0, segments=2):
 
 
 def create_cylinder(name, r_bot, r_top, height, segs=24, loc=(0, 0, 0), rot=(0, 0, 0), cap=True, bevel=0.0):
+    rb = max(0.0, abs(float(r_bot)))
+    rt = max(0.0, abs(float(r_top)))
+    if rb < 1e-5 and rt < 1e-5:
+        rb = rt = 1e-3
     bm = bmesh.new()
     bmesh.ops.create_cone(
         bm,
         cap_ends=cap,
         cap_tris=False,
-        segments=segs,
-        radius1=max(1e-5, r_bot),
-        radius2=max(1e-5, r_top),
-        depth=max(1e-5, height),
+        segments=max(3, int(segs)),
+        radius1=max(1e-5, rb),
+        radius2=max(1e-5, rt),
+        depth=max(1e-4, abs(float(height))),
     )
     if bevel > 0.0 and cap:
         rim_edges = [e for e in bm.edges if abs(e.verts[0].co.z - e.verts[1].co.z) < 1e-5]
         if rim_edges:
-            bmesh.ops.bevel(bm, geom=rim_edges, offset=bevel, segments=2, affect='EDGES', clamp_overlap=True)
+            bmesh.ops.bevel(bm, geom=rim_edges, offset=float(bevel), segments=2, profile=0.5, affect='EDGES', clamp_overlap=True)
     obj = make_mesh_from_bm(name, bm)
     obj.location = Vector(loc)
     obj.rotation_euler = Euler(rot, 'XYZ')
@@ -373,35 +486,54 @@ def create_cylinder(name, r_bot, r_top, height, segs=24, loc=(0, 0, 0), rot=(0, 
 
 def create_sphere(name, radius, segs=24, rings=14, loc=(0, 0, 0), scale=(1, 1, 1)):
     bm = bmesh.new()
-    bmesh.ops.create_uvsphere(bm, u_segments=segs, v_segments=rings, radius=radius)
-    bmesh.ops.scale(bm, vec=Vector(scale), verts=bm.verts)
+    bmesh.ops.create_uvsphere(
+        bm,
+        u_segments=max(4, int(segs)),
+        v_segments=max(3, int(rings)),
+        radius=max(1e-4, abs(float(radius))),
+    )
+    safe_scale = (
+        max(1e-4, abs(float(scale[0]))),
+        max(1e-4, abs(float(scale[1]))),
+        max(1e-4, abs(float(scale[2]))),
+    )
+    bmesh.ops.scale(bm, vec=Vector(safe_scale), verts=bm.verts)
     obj = make_mesh_from_bm(name, bm)
     obj.location = Vector(loc)
     return obj
 
 
 def create_torus(name, major_r, minor_r, maj_segs=32, min_segs=14, loc=(0, 0, 0), rot=(0, 0, 0), scale=(1, 1, 1)):
+    maj_s = max(4, int(maj_segs))
+    min_s = max(3, int(min_segs))
+    maj = max(1e-3, abs(float(major_r)))
+    mn = max(2e-4, abs(float(minor_r)))
+    if mn > maj * 0.94:
+        mn = maj * 0.94
     bm = bmesh.new()
     rings = []
-    for i in range(maj_segs):
-        theta = 2.0 * math.pi * i / maj_segs
+    for i in range(maj_s):
+        theta = 2.0 * math.pi * i / maj_s
         ct, st = math.cos(theta), math.sin(theta)
         ring = []
-        for j in range(min_segs):
-            phi = 2.0 * math.pi * j / min_segs
+        for j in range(min_s):
+            phi = 2.0 * math.pi * j / min_s
             cp, sp = math.cos(phi), math.sin(phi)
-            r = major_r + minor_r * cp
+            r = maj + mn * cp
             x = r * ct
             y = r * st
-            z = minor_r * sp
+            z = mn * sp
             ring.append(bm.verts.new((x * scale[0], y * scale[1], z * scale[2])))
         rings.append(ring)
-    for i in range(maj_segs):
+    for i in range(maj_s):
         r0 = rings[i]
-        r1 = rings[(i + 1) % maj_segs]
-        for j in range(min_segs):
-            jn = (j + 1) % min_segs
-            bm.faces.new((r0[j], r1[j], r1[jn], r0[jn]))
+        r1 = rings[(i + 1) % maj_s]
+        for j in range(min_s):
+            jn = (j + 1) % min_s
+            try:
+                bm.faces.new((r0[j], r1[j], r1[jn], r0[jn]))
+            except ValueError:
+                pass
     obj = make_mesh_from_bm(name, bm)
     obj.location = Vector(loc)
     obj.rotation_euler = Euler(rot, 'XYZ')
@@ -410,9 +542,30 @@ def create_torus(name, major_r, minor_r, maj_segs=32, min_segs=14, loc=(0, 0, 0)
 
 def create_lathe_z(name, profile_rz, segs=32, closed_loop=False):
     """Revolve a list of (r, z) points around Blender Z axis."""
+    segs = max(3, int(segs))
+    # Deduplicate consecutive coincident points so zero-length segments never create degenerate faces
+    cleaned = []
+    for r_raw, z_raw in profile_rz:
+        r = max(0.0, float(r_raw))
+        z = float(z_raw)
+        if cleaned and abs(r - cleaned[-1][0]) < 1e-5 and abs(z - cleaned[-1][1]) < 1e-5:
+            continue
+        cleaned.append((r, z))
+    if len(cleaned) < 2:
+        z0 = cleaned[0][1] if cleaned else 0.0
+        r0 = max(0.005, cleaned[0][0]) if cleaned else 0.01
+        cleaned = [(0.0, z0), (r0, z0), (r0, z0 + 0.01), (0.0, z0 + 0.01)]
+    elif max(p[0] for p in cleaned) <= 1e-5:
+        # Degenerate zero-radius lathe profile: inflate minimal slender rod so geometry is non-empty
+        z_lo = min(p[1] for p in cleaned)
+        z_hi = max(p[1] for p in cleaned)
+        if z_hi - z_lo < 1e-4:
+            z_hi = z_lo + 0.01
+        cleaned = [(0.0, z_lo), (0.004, z_lo), (0.004, z_hi), (0.0, z_hi)]
+
     bm = bmesh.new()
     rings = []
-    for r, z in profile_rz:
+    for r, z in cleaned:
         if r <= 1e-5:
             v = bm.verts.new((0.0, 0.0, z))
             rings.append([v])
@@ -437,16 +590,25 @@ def create_lathe_z(name, profile_rz, segs=32, closed_loop=False):
             p = a[0]
             for j in range(segs):
                 jn = (j + 1) % segs
-                bm.faces.new((p, b[j], b[jn]))
+                try:
+                    bm.faces.new((p, b[j], b[jn]))
+                except ValueError:
+                    pass
         elif len(b) == 1:
             p = b[0]
             for j in range(segs):
                 jn = (j + 1) % segs
-                bm.faces.new((a[j], p, a[jn]))
+                try:
+                    bm.faces.new((a[j], p, a[jn]))
+                except ValueError:
+                    pass
         else:
             for j in range(segs):
                 jn = (j + 1) % segs
-                bm.faces.new((a[j], b[j], b[jn], a[jn]))
+                try:
+                    bm.faces.new((a[j], b[j], b[jn], a[jn]))
+                except ValueError:
+                    pass
 
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
     return make_mesh_from_bm(name, bm)
@@ -454,25 +616,49 @@ def create_lathe_z(name, profile_rz, segs=32, closed_loop=False):
 
 def create_tube(name, points, radii, sides=10, cyclic=False, cap_ends=True, oval_ratio=1.0):
     """Sweep a circular or elliptical cross-section along 3D polyline points with parallel transport frames."""
-    pts = [Vector(p) for p in points]
-    n = len(pts)
-    if n < 2:
-        raise ValueError('create_tube requires >= 2 points')
+    sides = max(3, int(sides))
+    raw_pts = [Vector(p) for p in points]
     if isinstance(radii, (int, float)):
-        rad_list = [float(radii)] * n
+        raw_rads = [max(2e-4, abs(float(radii)))] * len(raw_pts)
     else:
-        rad_list = [float(r) for r in radii]
+        raw_rads = [max(2e-4, abs(float(r))) for r in radii]
+        while len(raw_rads) < len(raw_pts):
+            raw_rads.append(raw_rads[-1] if raw_rads else 0.005)
 
+    # Deduplicate consecutive identical points so tangents never collapse
+    pts = []
+    rad_list = []
+    for p, r in zip(raw_pts, raw_rads):
+        if pts and (p - pts[-1]).length < 1e-5:
+            continue
+        pts.append(p)
+        rad_list.append(r)
+    if cyclic and len(pts) >= 2 and (pts[0] - pts[-1]).length < 1e-5:
+        pts.pop()
+        rad_list.pop()
+
+    if len(pts) < 2:
+        p0 = pts[0] if pts else Vector((0.0, 0.0, 0.0))
+        r0 = rad_list[0] if rad_list else 0.005
+        pts = [p0, p0 + Vector((0.0, 0.0, max(0.004, r0 * 2.0)))]
+        rad_list = [r0, r0]
+        cyclic = False
+
+    n = len(pts)
     tangents = []
     for i in range(n):
         if cyclic:
             t = pts[(i + 1) % n] - pts[(i - 1) % n]
+            if t.length < 1e-7:
+                t = pts[(i + 1) % n] - pts[i]
         elif i == 0:
             t = pts[1] - pts[0]
         elif i == n - 1:
             t = pts[-1] - pts[-2]
         else:
             t = pts[i + 1] - pts[i - 1]
+            if t.length < 1e-7:
+                t = pts[i + 1] - pts[i]
         if t.length < 1e-8:
             t = Vector((0, 0, 1))
         tangents.append(t.normalized())
@@ -488,9 +674,15 @@ def create_tube(name, points, radii, sides=10, cyclic=False, cap_ends=True, oval
     for i in range(n):
         if i > 0:
             rot_q = tangents[i - 1].rotation_difference(tangents[i])
-            u = (rot_q @ u).normalized()
+            u = rot_q @ u
+            # Re-orthogonalize against tangent to guard against sharp 180-deg hairpins
+            u = u - tangents[i] * u.dot(tangents[i])
+            if u.length < 1e-6:
+                alt = Vector((0, 0, 1)) if abs(tangents[i].z) < 0.9 else Vector((1, 0, 0))
+                u = tangents[i].cross(alt)
+            u.normalize()
             v = tangents[i].cross(u).normalized()
-        r = max(1e-5, rad_list[i])
+        r = max(2e-4, rad_list[i])
         ring = []
         for s in range(sides):
             ang = 2.0 * math.pi * s / sides
@@ -504,11 +696,20 @@ def create_tube(name, points, radii, sides=10, cyclic=False, cap_ends=True, oval
         r1 = rings[(i + 1) % n]
         for s in range(sides):
             sn = (s + 1) % sides
-            bm.faces.new((r0[s], r1[s], r1[sn], r0[sn]))
+            try:
+                bm.faces.new((r0[s], r1[s], r1[sn], r0[sn]))
+            except ValueError:
+                pass
 
     if cap_ends and not cyclic:
-        bm.faces.new(list(reversed(rings[0])))
-        bm.faces.new(rings[-1])
+        try:
+            bm.faces.new(list(reversed(rings[0])))
+        except ValueError:
+            pass
+        try:
+            bm.faces.new(rings[-1])
+        except ValueError:
+            pass
 
     return make_mesh_from_bm(name, bm)
 
@@ -529,24 +730,65 @@ def create_stick_between(name, p0, p1, r0, r1=None, segs=12):
     return obj
 
 
-def apply_boolean_diff(target_obj: bpy.types.Object, cutter_objs: list):
-    bpy.context.view_layer.update()
-    for idx, cutter in enumerate(cutter_objs):
-        mod = target_obj.modifiers.new(name=f'BoolDiff_{idx}', type='BOOLEAN')
-        mod.operation = 'DIFFERENCE'
-        mod.object = cutter
-        try:
-            mod.solver = 'EXACT'
-        except Exception:
-            try:
-                mod.solver = 'FAST'
-            except Exception:
-                pass
-        bpy.ops.object.select_all(action='DESELECT')
-        target_obj.select_set(True)
-        bpy.context.view_layer.objects.active = target_obj
+def _try_boolean_apply(target_obj: bpy.types.Object, cutter: bpy.types.Object, solver_name: str, idx: int) -> bool:
+    mod = target_obj.modifiers.new(name=f'BoolDiff_{idx}_{solver_name}', type='BOOLEAN')
+    mod.operation = 'DIFFERENCE'
+    mod.object = cutter
+    avail = [item.identifier for item in mod.bl_rna.properties['solver'].enum_items]
+    if solver_name not in avail:
+        target_obj.modifiers.remove(mod)
+        return False
+    mod.solver = solver_name
+    if solver_name == 'EXACT' and hasattr(mod, 'use_hole_tolerant'):
+        mod.use_hole_tolerant = True
+    bpy.ops.object.select_all(action='DESELECT')
+    target_obj.select_set(True)
+    bpy.context.view_layer.objects.active = target_obj
+    try:
         bpy.ops.object.modifier_apply(modifier=mod.name)
-        bpy.data.objects.remove(cutter, do_unlink=True)
+    except Exception:
+        if mod.name in target_obj.modifiers:
+            target_obj.modifiers.remove(mod)
+        return False
+    return isinstance(target_obj.data, bpy.types.Mesh) and len(target_obj.data.polygons) > 0
+
+
+def apply_boolean_diff(target_obj: bpy.types.Object, cutter_objs: list):
+    """Apply boolean difference cutters with Blender 5.2.5 solver fallback (EXACT -> MANIFOLD -> FLOAT)
+    and automatic rollback if a cutter fails or wipes out the target mesh."""
+    bpy.context.view_layer.update()
+    solvers = ('EXACT', 'MANIFOLD', 'FLOAT', 'FAST')
+    for idx, cutter in enumerate(cutter_objs):
+        if cutter is None or not isinstance(cutter.data, bpy.types.Mesh) or len(cutter.data.polygons) == 0:
+            if cutter is not None and cutter.name in bpy.data.objects:
+                bpy.data.objects.remove(cutter, do_unlink=True)
+            continue
+
+        backup_mesh = target_obj.data.copy()
+        succeeded = False
+        for solver_name in solvers:
+            if _try_boolean_apply(target_obj, cutter, solver_name, idx):
+                succeeded = True
+                break
+            # Restore pre-cutter mesh before trying next solver
+            old_mesh = target_obj.data
+            target_obj.data = backup_mesh.copy()
+            if old_mesh != backup_mesh and old_mesh.users == 0:
+                bpy.data.meshes.remove(old_mesh)
+
+        if not succeeded:
+            # All solvers failed or cutter engulfed target -> restore intact pre-cutter mesh cleanly
+            old_mesh = target_obj.data
+            target_obj.data = backup_mesh
+            if old_mesh != backup_mesh and old_mesh.users == 0:
+                bpy.data.meshes.remove(old_mesh)
+            print(f'[world-forge] warning: boolean_diff cutter {idx} skipped/rolled back (empty or failed)', flush=True)
+        else:
+            if backup_mesh.users == 0:
+                bpy.data.meshes.remove(backup_mesh)
+
+        if cutter.name in bpy.data.objects:
+            bpy.data.objects.remove(cutter, do_unlink=True)
 
 
 # ---------------------------------------------------------------------------
@@ -1343,7 +1585,7 @@ def build_trap(spec, dims):
     bm = bmesh.new()
     bmesh.ops.create_cube(bm, size=1.0)
     bmesh.ops.scale(bm, vec=Vector((slab_len, slab_d, slab_t)), verts=bm.verts)
-    bmesh.ops.bevel(bm, geom=list(bm.edges), offset=slab_t * 0.24, segments=2, affect='EDGES', clamp_overlap=True)
+    bmesh.ops.bevel(bm, geom=list(bm.edges), offset=slab_t * 0.24, segments=2, profile=0.5, affect='EDGES', clamp_overlap=True)
     slab = make_mesh_from_bm('DeadfallSlab', bm)
     slab.rotation_euler = Euler((0, -tilt, 0), 'XYZ')
     # Compute exact Z lift so lowest rotated corner touches Z=0
@@ -3670,26 +3912,81 @@ def apply_gltf_transform(obj: bpy.types.Object, part: dict):
     obj.matrix_world = m_blender @ obj.matrix_world
 
 
+def _subdivide_catmull_rom(pts_b: list, radii, cyclic: bool, subdivs: int = 3):
+    """Smoothly interpolate coarse Tier-2 tube_curve control polylines using centripetal-safe Catmull-Rom."""
+    n = len(pts_b)
+    if n < 3 or subdivs <= 1:
+        return pts_b, radii
+    if isinstance(radii, (int, float)):
+        r_list = [float(radii)] * n
+        scalar_r = True
+    else:
+        r_list = [float(r) for r in radii]
+        while len(r_list) < n:
+            r_list.append(r_list[-1] if r_list else 0.005)
+        scalar_r = False
+
+    out_pts = []
+    out_rads = []
+    seg_count = n if cyclic else n - 1
+    for i in range(seg_count):
+        if cyclic:
+            p0 = pts_b[(i - 1) % n]
+            p1 = pts_b[i % n]
+            p2 = pts_b[(i + 1) % n]
+            p3 = pts_b[(i + 2) % n]
+            r1 = r_list[i % n]
+            r2 = r_list[(i + 1) % n]
+        else:
+            p0 = pts_b[max(0, i - 1)]
+            p1 = pts_b[i]
+            p2 = pts_b[i + 1]
+            p3 = pts_b[min(n - 1, i + 2)]
+            r1 = r_list[i]
+            r2 = r_list[i + 1]
+        steps = subdivs if (cyclic or i < seg_count - 1) else subdivs + 1
+        for k in range(steps):
+            t = k / float(subdivs)
+            t2 = t * t
+            t3 = t2 * t
+            pt = 0.5 * (
+                (2.0 * p1)
+                + (-p0 + p2) * t
+                + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2
+                + (-p0 + 3.0 * p1 - 3.0 * p2 + p3) * t3
+            )
+            out_pts.append(pt)
+            out_rads.append(r1 + (r2 - r1) * t)
+    return out_pts, (radii if scalar_r else out_rads)
+
+
 def build_recipe_part(part: dict, default_mat: str, idx_prefix: str) -> list:
     ptype = (part.get('type') or '').lower()
-    mat_key = resolve_material_preset(part.get('material') or default_mat)
-    smooth = part.get('smooth', True)
+    explicit_mat = part.get('material')
+    mat_key = resolve_material_preset(explicit_mat or default_mat)
+    smooth = bool(part.get('smooth', True))
 
     if ptype == 'radial_array':
         count = max(1, min(64, int(part.get('count', 6))))
         axis = (part.get('axis') or 'y').lower()
         rad_off = float(part.get('radiusOffset') or 0.0)
-        child_spec = part.get('part') or {}
+        child_spec = part.get('part') or part.get('child') or {}
+        if not child_spec:
+            return []
         out = []
         for i in range(count):
             ang = 2.0 * math.pi * i / count
             child_objs = build_recipe_part(child_spec, mat_key, f'{idx_prefix}_arr{i}')
             for co in child_objs:
                 if rad_off != 0.0:
-                    if axis == 'y':
-                        co.matrix_world = Matrix.Translation((rad_off, 0, 0)) @ co.matrix_world
+                    # Translate perpendicular to the rotation axis:
+                    # glTF X (Blender X) -> offset along Blender Z (glTF +Y)
+                    # glTF Y (Blender Z) -> offset along Blender X (glTF +X)
+                    # glTF Z (Blender -Y) -> offset along Blender X (glTF +X)
+                    if axis == 'x':
+                        co.matrix_world = Matrix.Translation((0.0, 0.0, rad_off)) @ co.matrix_world
                     else:
-                        co.matrix_world = Matrix.Translation((rad_off, 0, 0)) @ co.matrix_world
+                        co.matrix_world = Matrix.Translation((rad_off, 0.0, 0.0)) @ co.matrix_world
                 # Rotate around glTF axis (glTF Y -> Blender Z, glTF Z -> Blender -Y, glTF X -> Blender X)
                 if axis == 'x':
                     rot_m = Matrix.Rotation(ang, 4, 'X')
@@ -3704,92 +4001,135 @@ def build_recipe_part(part: dict, default_mat: str, idx_prefix: str) -> list:
 
     if ptype == 'boolean_diff':
         target_objs = build_recipe_part(part['target'], mat_key, f'{idx_prefix}_tgt')
+        target_objs = [o for o in target_objs if isinstance(o.data, bpy.types.Mesh) and len(o.data.polygons) > 0]
         if not target_objs:
             return []
+        # If target expanded to multiple objects (e.g. radial_array), join into one target so none leak
+        if len(target_objs) > 1:
+            bpy.ops.object.select_all(action='DESELECT')
+            for o in target_objs:
+                o.select_set(True)
+            bpy.context.view_layer.objects.active = target_objs[0]
+            bpy.ops.object.join()
         target = target_objs[0]
         cutters = []
         for ci, cspec in enumerate(part.get('cutters') or []):
             cutters.extend(build_recipe_part(cspec, mat_key, f'{idx_prefix}_cut{ci}'))
         apply_boolean_diff(target, cutters)
         apply_gltf_transform(target, part)
-        target['forge_mat'] = mat_key
+        # Only override target material if boolean_diff explicitly specifies one
+        if explicit_mat:
+            target['forge_mat'] = mat_key
+            mat = get_material(mat_key)
+            if target.data.materials:
+                target.data.materials[0] = mat
+            else:
+                target.data.materials.append(mat)
+        target['forge_crisp_normals'] = 'edge_split'
         return [target]
 
     # Primitive builders (created in Blender Z-up corresponding to glTF Y-up local frame)
     obj = None
+    crisp_mode = None
     if ptype == 'box' or ptype == 'bevel_box':
         sz = part.get('size') or [
             float(part.get('width', 0.1)),
             float(part.get('height', 0.1)),
             float(part.get('depth', 0.1)),
         ]
-        # Map glTF [w, h, d] -> Blender [w, d, h]
-        b_size = (float(sz[0]), float(sz[2]), float(sz[1]))
-        bev = float(part.get('bevel', min(b_size) * 0.08 if ptype == 'bevel_box' else 0.0))
-        segs = int(part.get('segments', 3 if ptype == 'bevel_box' else 1))
+        # Map glTF [w, h, d] -> Blender [w, d, h], sanitized to positive dimensions
+        b_size = (
+            max(0.001, abs(float(sz[0]))),
+            max(0.001, abs(float(sz[2]))),
+            max(0.001, abs(float(sz[1]))),
+        )
+        bev = max(0.0, float(part.get('bevel', min(b_size) * 0.08 if ptype == 'bevel_box' else 0.0)))
+        segs = max(1, min(6, int(part.get('segments', 3 if ptype == 'bevel_box' else 1))))
         obj = create_box(f'{idx_prefix}_{ptype}', b_size, bevel=bev, segments=segs)
-        smooth = ptype == 'bevel_box'
+        smooth = bool(part['smooth']) if 'smooth' in part else (ptype == 'bevel_box')
+        if smooth and bev > 0.0:
+            crisp_mode = 'weighted'
 
     elif ptype == 'cylinder':
-        r = float(part.get('radius', 0.05))
-        r_top = float(part.get('radiusTop', r))
-        r_bot = float(part.get('radiusBottom', r))
-        h = float(part.get('height', part.get('length', 0.2)))
-        segs = int(part.get('segments', 28))
+        r = abs(float(part.get('radius', 0.05)))
+        r_top = abs(float(part.get('radiusTop', r)))
+        r_bot = abs(float(part.get('radiusBottom', r)))
+        if r_top < 1e-4 and r_bot < 1e-4:
+            r_top = r_bot = 0.01
+        h = max(0.001, abs(float(part.get('height', part.get('length', 0.2)))))
+        segs = max(3, min(64, int(part.get('segments', 28))))
         cap = not bool(part.get('openEnded', False))
         obj = create_cylinder(f'{idx_prefix}_cyl', r_bot, r_top, h, segs=segs, cap=cap)
+        if smooth:
+            crisp_mode = 'edge_split'
 
     elif ptype == 'cone':
-        r_bot = float(part.get('radiusBottom', part.get('radius', 0.05)))
-        r_top = float(part.get('radiusTop', 0.0))
-        h = float(part.get('height', 0.2))
-        segs = int(part.get('segments', 24))
+        r_bot = abs(float(part.get('radiusBottom', part.get('radius', 0.05))))
+        r_top = abs(float(part.get('radiusTop', 0.0)))
+        if r_bot < 1e-4 and r_top < 1e-4:
+            r_bot = 0.01
+        h = max(0.001, abs(float(part.get('height', 0.2))))
+        segs = max(3, min(64, int(part.get('segments', 24))))
         obj = create_cylinder(f'{idx_prefix}_cone', r_bot, r_top, h, segs=segs, cap=True)
+        if smooth:
+            crisp_mode = 'edge_split'
 
     elif ptype == 'sphere':
-        r = float(part.get('radius', 0.05))
-        segs = int(part.get('segments', 24))
-        rings = int(part.get('rings', 16))
+        r = max(0.001, abs(float(part.get('radius', 0.05))))
+        segs = max(4, min(48, int(part.get('segments', 24))))
+        rings = max(3, min(32, int(part.get('rings', 16))))
         obj = create_sphere(f'{idx_prefix}_sph', r, segs=segs, rings=rings)
 
     elif ptype == 'torus':
-        maj = float(part.get('majorRadius', 0.08))
-        mn = float(part.get('minorRadius', 0.015))
-        maj_s = int(part.get('majorSegments', 32))
-        min_s = int(part.get('minorSegments', 14))
+        maj = max(0.002, abs(float(part.get('majorRadius', 0.08))))
+        mn = max(0.0005, abs(float(part.get('minorRadius', 0.015))))
+        maj_s = max(6, min(64, int(part.get('majorSegments', 32))))
+        min_s = max(4, min(32, int(part.get('minorSegments', 14))))
         obj = create_torus(f'{idx_prefix}_tor', maj, mn, maj_segs=maj_s, min_segs=min_s)
 
     elif ptype == 'lathe':
-        prof = [(float(p[0]), float(p[1])) for p in (part.get('profile') or [])]
-        segs = int(part.get('segments', 28))
-        obj = create_lathe_z(f'{idx_prefix}_lathe', prof, segs=segs, closed_loop=False)
+        prof = [(max(0.0, abs(float(p[0]))), float(p[1])) for p in (part.get('profile') or [])]
+        segs = max(3, min(64, int(part.get('segments', 28))))
+        closed = bool(part.get('cyclic', False))
+        obj = create_lathe_z(f'{idx_prefix}_lathe', prof, segs=segs, closed_loop=closed)
+        if smooth:
+            crisp_mode = 'edge_split'
 
     elif ptype == 'tube_curve':
         pts_b = [gltf_vec_to_blender(p) for p in (part.get('points') or [])]
-        r = part.get('radii') or float(part.get('radius', 0.01))
-        sides = int(part.get('segments', 10))
+        r = part.get('radii') or max(0.0005, abs(float(part.get('radius', 0.01))))
+        sides = max(3, min(32, int(part.get('segments', 10))))
         cyc = bool(part.get('cyclic', False))
-        obj = create_tube(f'{idx_prefix}_tube', pts_b, r, sides=sides, cyclic=cyc)
+        cap = not bool(part.get('openEnded', False))
+        if smooth and 3 <= len(pts_b) <= 14:
+            subdivs = 3 if len(pts_b) <= 8 else 2
+            pts_b, r = _subdivide_catmull_rom(pts_b, r, cyc, subdivs=subdivs)
+        obj = create_tube(f'{idx_prefix}_tube', pts_b, r, sides=sides, cyclic=cyc, cap_ends=cap)
 
     elif ptype == 'helix':
-        r = float(part.get('radius', 0.06))
-        h = float(part.get('height', 0.2))
-        turns = float(part.get('turns', 3.0))
-        tr = float(part.get('tubeRadius', 0.008))
-        spt = int(part.get('stepsPerTurn', 20))
-        total_steps = max(8, int(turns * spt))
+        r = max(0.002, abs(float(part.get('radius', 0.06))))
+        h = max(0.002, abs(float(part.get('height', 0.2))))
+        turns = max(0.1, min(20.0, abs(float(part.get('turns', 3.0)))))
+        tr = max(0.0008, abs(float(part.get('tubeRadius', 0.008))))
+        spt = max(6, min(32, int(part.get('stepsPerTurn', 20))))
+        sides = max(4, min(16, int(part.get('segments', 8))))
+        total_steps = max(8, min(320, int(turns * spt)))
         pts = []
         for i in range(total_steps + 1):
             u = i / total_steps
             ang = u * turns * 2.0 * math.pi
             pts.append((r * math.cos(ang), r * math.sin(ang), u * h))
-        obj = create_tube(f'{idx_prefix}_helix', pts, tr, sides=8)
+        obj = create_tube(f'{idx_prefix}_helix', pts, tr, sides=sides)
 
-    if obj is None:
+    if obj is None or not isinstance(obj.data, bpy.types.Mesh) or len(obj.data.polygons) == 0:
+        if obj is not None and obj.name in bpy.data.objects:
+            bpy.data.objects.remove(obj, do_unlink=True)
         return []
 
     apply_gltf_transform(obj, part)
     obj['forge_mat'] = mat_key
+    if crisp_mode:
+        obj['forge_crisp_normals'] = crisp_mode
     mat = get_material(mat_key)
     if obj.data.materials:
         obj.data.materials[0] = mat
@@ -3847,11 +4187,40 @@ def count_triangles(objs: list) -> int:
     return total
 
 
+def apply_crisp_normals(objs: list):
+    """Apply zero-triangle-overhead crisp shading on Tier-2 smooth primitives after decimation/scaling:
+    - 'weighted': WeightedNormal keeps large flat faces crisp while bevels stay smooth
+    - 'edge_split': EdgeSplit at 52 deg keeps curved walls smooth while sharp rims/caps stay razor clean"""
+    for obj in objs:
+        mode = obj.get('forge_crisp_normals')
+        if not mode or not isinstance(obj.data, bpy.types.Mesh) or len(obj.data.polygons) == 0:
+            continue
+        bpy.ops.object.select_all(action='DESELECT')
+        obj.select_set(True)
+        bpy.context.view_layer.objects.active = obj
+        try:
+            if mode == 'weighted':
+                mod = obj.modifiers.new(name='ForgeWeightedNormal', type='WEIGHTED_NORMAL')
+                mod.keep_sharp = True
+                bpy.ops.object.modifier_apply(modifier=mod.name)
+            elif mode == 'edge_split':
+                mod = obj.modifiers.new(name='ForgeEdgeSplit', type='EDGE_SPLIT')
+                mod.use_edge_angle = True
+                mod.split_angle = math.radians(52.0)
+                bpy.ops.object.modifier_apply(modifier=mod.name)
+        except Exception:
+            for mname in ('ForgeWeightedNormal', 'ForgeEdgeSplit'):
+                if mname in obj.modifiers:
+                    obj.modifiers.remove(obj.modifiers[mname])
+
+
 def normalize_and_ground(objs: list, dims_m: list, grip_hint: list):
     """Scale strictly to exact dims_m = [W, H, D] on all 3 axes, center X/Y at 0, ground min_Z at 0.
     Must be called AFTER decimation so final exported GLB matches dimsM (<1mm) and baseCenter=(0,0,0)."""
     bpy.context.view_layer.update()
     mn, mx = compute_world_bounds(objs)
+    if mn.x > mx.x or mn.y > mx.y or mn.z > mx.z:
+        raise RuntimeError('Cannot normalize empty mesh bounds (zero vertices)')
     size = mx - mn
     W, H, D = float(dims_m[0]), float(dims_m[1]), float(dims_m[2])
     # Target Blender extents: X=W, Y=D, Z=H (glTF Y-up: X=W, Y=H, Z=D)
@@ -3890,6 +4259,9 @@ def normalize_and_ground(objs: list, dims_m: list, grip_hint: list):
         obj.matrix_world = fix @ obj.matrix_world
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
 
+    # Crisp normals after final scale bake (0 added triangles) and before vertex color painting
+    apply_crisp_normals(objs)
+
     mn3, mx3 = compute_world_bounds(objs)
     final_h = mx3.z - mn3.z
 
@@ -3912,22 +4284,36 @@ def normalize_and_ground(objs: list, dims_m: list, grip_hint: list):
 
 
 def decimate_to_budget(objs: list, max_triangles: int):
-    for attempt in range(4):
+    for attempt in range(6):
         tris = count_triangles(objs)
         if tris <= max_triangles:
             return tris
-        ratio = max(0.08, min(0.95, (max_triangles * 0.90) / max(tris, 1)))
+        ratio = max(0.06, min(0.95, (max_triangles * 0.88) / max(tris, 1)))
+        min_polys = 24 if attempt < 2 else (12 if attempt < 4 else 6)
         for obj in objs:
             mesh = obj.data
-            if len(mesh.polygons) < 24:
+            if not isinstance(mesh, bpy.types.Mesh) or len(mesh.polygons) < min_polys:
                 continue
+            backup = mesh.copy()
             mod = obj.modifiers.new(name=f'Decimate_{attempt}', type='DECIMATE')
             mod.decimate_type = 'COLLAPSE'
             mod.ratio = ratio
             bpy.ops.object.select_all(action='DESELECT')
             obj.select_set(True)
             bpy.context.view_layer.objects.active = obj
-            bpy.ops.object.modifier_apply(modifier=mod.name)
+            try:
+                bpy.ops.object.modifier_apply(modifier=mod.name)
+            except Exception:
+                if mod.name in obj.modifiers:
+                    obj.modifiers.remove(mod)
+            if len(obj.data.polygons) == 0:
+                old = obj.data
+                obj.data = backup
+                if old != backup and old.users == 0:
+                    bpy.data.meshes.remove(old)
+            else:
+                if backup.users == 0:
+                    bpy.data.meshes.remove(backup)
     return count_triangles(objs)
 
 
@@ -4128,8 +4514,9 @@ def main():
         generator = f'blender-5.2.5:archetype:{archetype}'
         parts, grip_hint = builder_fn(spec, dims)
 
+    parts = [o for o in parts if o is not None and isinstance(o.data, bpy.types.Mesh) and len(o.data.polygons) > 0]
     if not parts:
-        raise RuntimeError('Generator produced zero mesh objects')
+        raise RuntimeError('Generator produced zero valid mesh objects')
 
     # Decimate FIRST, then normalize to exact dimsM and recenter base at (0, 0, 0) AFTER decimation!
     triangles = decimate_to_budget(parts, max_triangles)

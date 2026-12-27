@@ -157,9 +157,20 @@ function runBlenderForge({ blenderBin, scriptPath, specPath, glbPath, previewPat
 
     let stdout = '';
     let stderr = '';
+    let settled = false;
     const timer = setTimeout(() => {
-      try { child.kill('SIGKILL'); } catch {}
-      reject(new Error(`Blender forge timed out after ${timeoutMs}ms`));
+      if (settled) return;
+      settled = true;
+      try {
+        if (process.platform === 'win32' && child.pid) {
+          spawn('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true });
+        } else {
+          child.kill('SIGKILL');
+        }
+      } catch {}
+      const err = new Error(`Blender forge timed out after ${timeoutMs}ms`);
+      err.isTimeout = true;
+      reject(err);
     }, timeoutMs);
 
     child.stdout.on('data', (d) => {
@@ -173,11 +184,15 @@ function runBlenderForge({ blenderBin, scriptPath, specPath, glbPath, previewPat
 
     child.on('error', (err) => {
       clearTimeout(timer);
+      if (settled) return;
+      settled = true;
       reject(new Error(`Failed to spawn Blender (${blenderBin}): ${err.message}`));
     });
 
     child.on('close', (code) => {
       clearTimeout(timer);
+      if (settled) return;
+      settled = true;
       if (code !== 0) {
         const tail = (stderr || stdout).slice(-2000);
         reject(new Error(`Blender exited with code ${code}: ${tail}`));
@@ -426,16 +441,31 @@ export function createForgeServer(options = {}) {
         if (customForger) {
           await customForger({ spec: norm, specPath, glbPath, previewPath, metaPath, maxTriangles: triBudget });
         } else {
-          await runBlenderForge({
-            blenderBin,
-            scriptPath,
-            specPath,
-            glbPath,
-            previewPath,
-            metaPath,
-            maxTriangles: triBudget,
-            timeoutMs,
-          });
+          const maxBlenderAttempts = Math.max(1, Number(options.blenderRetries ?? 1) + 1);
+          let lastErr = null;
+          for (let attempt = 1; attempt <= maxBlenderAttempts; attempt++) {
+            try {
+              await runBlenderForge({
+                blenderBin,
+                scriptPath,
+                specPath,
+                glbPath,
+                previewPath,
+                metaPath,
+                maxTriangles: triBudget,
+                timeoutMs,
+              });
+              lastErr = null;
+              break;
+            } catch (err) {
+              lastErr = err;
+              if (err && err.isTimeout) break;
+              if (attempt < maxBlenderAttempts) {
+                await new Promise((r) => setTimeout(r, 300 * attempt));
+              }
+            }
+          }
+          if (lastErr) throw lastErr;
         }
 
         const glbBuf = await fs.readFile(glbPath);
@@ -601,7 +631,7 @@ export function createForgeServer(options = {}) {
       }
 
       if (req.method === 'GET' && pathname === '/health') {
-        const items = await listCatalog();
+        const { cachedAssets } = await getCacheStats();
         sendJson(res, 200, {
           ok: true,
           service: 'world-forge',
@@ -613,7 +643,7 @@ export function createForgeServer(options = {}) {
           blenderExists: existsSync(blenderBin) || blenderBin === 'blender',
           renderDevice: lastDevice,
           queue: queue.stats(),
-          cachedAssets: items.length,
+          cachedAssets,
           startedAt,
           uptimeSec: Math.round(process.uptime()),
         });

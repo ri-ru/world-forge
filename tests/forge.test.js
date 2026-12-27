@@ -11,6 +11,7 @@ import {
   sha256Hex,
 } from '../shared/spec-hash.js';
 import { createForgeServer } from '../server.mjs';
+import { TIER2_OPEN_SPECS } from '../tools/tier2-open-ended-test.mjs';
 
 function buildSyntheticGlb({ dims = [0.5, 0.5, 0.5] } = {}) {
   const [W, H, D] = dims;
@@ -419,6 +420,44 @@ test('stale out-of-scale cache entry is archived to cache/.legacy/ and re-forged
     const data2 = await res2.json();
     assert.equal(data2.cached, true);
     assert.equal(forgeCalls, 1);
+  } finally {
+    server.close();
+    await fs.rm(tmpCache, { recursive: true, force: true });
+  }
+});
+
+test('all 12 open-ended Tier-2 invention recipes normalize deterministically with unique hashes and zero safety false-positives', () => {
+  assert.equal(TIER2_OPEN_SPECS.length, 12);
+  const seen = new Set();
+  for (const item of TIER2_OPEN_SPECS) {
+    const norm = normalizeSpec(item.spec);
+    assert.notEqual(norm.valid, false, `Tier-2 spec ${item.slug} failed normalization: ${norm.reason}`);
+    assert.ok(norm.recipe && Array.isArray(norm.recipe.parts) && norm.recipe.parts.length > 0);
+    const h1 = specHash(item.spec);
+    const h2 = specHash(norm);
+    assert.equal(h1, h2);
+    assert.match(h1, /^[a-f0-9]{64}$/);
+    seen.add(h1);
+  }
+  assert.equal(seen.size, TIER2_OPEN_SPECS.length);
+});
+
+test('GET /health counts valid cached assets without parsing meta.json', async () => {
+  const tmpCache = await fs.mkdtemp(path.join(os.tmpdir(), 'wf-health-'));
+  const validHash = 'b'.repeat(64);
+  const validDir = path.join(tmpCache, validHash);
+  await fs.mkdir(validDir, { recursive: true });
+  await fs.writeFile(path.join(validDir, 'model.glb'), buildSyntheticGlb());
+  await fs.writeFile(path.join(validDir, 'meta.json'), '{"specHash":"' + validHash + '"}');
+  const { server } = createForgeServer({ cacheDir: tmpCache });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+  try {
+    const res = await fetch(`http://127.0.0.1:${port}/health`);
+    assert.equal(res.status, 200);
+    const data = await res.json();
+    assert.equal(data.ok, true);
+    assert.equal(data.cachedAssets, 1);
   } finally {
     server.close();
     await fs.rm(tmpCache, { recursive: true, force: true });

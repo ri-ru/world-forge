@@ -1,0 +1,530 @@
+[
+  {
+    "slug": "01-wooden-wheelbarrow",
+    "label": "Wooden garden wheelbarrow with spoked front wheel",
+    "specHash": "1929e2b29d2f34edd78ce825a52a6839011bc267fdc2dea97fb3ff300b9097f0",
+    "glbSha256": "3d8bfd70c0548c8a919919944d3560bc4ea5876f2e89cf567255bff831113dcd",
+    "dimsM": [
+      0.58,
+      0.62,
+      1.32
+    ],
+    "boundsM": {
+      "min": [
+        -0.29,
+        0,
+        -0.66
+      ],
+      "max": [
+        0.29,
+        0.62,
+        0.66
+      ],
+      "size": [
+        0.58,
+        0.62,
+        1.32
+      ],
+      "baseCenter": [
+        0,
+        0,
+        0
+      ]
+    },
+    "gripM": [
+      0,
+      0.3102,
+      -0.002
+    ],
+    "triangles": 3616,
+    "materialCount": 3,
+    "bytes": 175752,
+    "ms": 1540,
+    "cached": false,
+    "previewPath": "docs/previews-tier2/01-wooden-wheelbarrow.png"
+  },
+  {
+    "slug": "02-ceramic-teapot",
+    "label": "Glazed porcelain teapot with curved spout and handle",
+    "specHash": "1eb0bf5d49e87d4ccbec8e6365593d2884710055d614f8a930cf60cfdb8d8c6e",
+    "glbSha256": "196348cde107fa51fbd9de19639ede4872832a29c04038cc2abacb54ae38d8bc",
+    "dimsM": [
+      0.24,
+      0.16,
+      0.15
+    ],
+    "boundsM": {
+      "min": [
+        -0.12,
+        0,
+        -0.075
+      ],
+      "max": [
+        0.12,
+        0.16,
+        0.075
+      ],
+      "size": [
+        0.24,
+        0.16,
+        0.15
+      ],
+      "baseCenter": [
+        0,
+        0,
+        0
+      ]
+    },
+    "gripM": [
+      -0.0064,
+      0.0776,
+      0
+    ],
+    "triangles": 2872,
+    "materialCount": 2,
+    "bytes": 123092,
+    "ms": 1402,
+    "cached": false,
+    "previewPath": "docs/previews-tier2/02-ceramic-teapot.png"
+  },
+  {
+    "slug": "03-brass-eyeglasses",
+    "label": "Round brass spectacles with clear glass lenses",
+    "specHash": "92555b05a64304bbf7a9cb2f2829621335f58dcd8f5511b4aea8d012b68cf945",
+    "glbSha256": "3dbf6c96fbc82f2565022062a7cd0090ff1a0e7b82835528e0309698b0b75cd9",
+    "dimsM": [
+      0.14,
+      0.048,
+      0.145
+    ],
+    "boundsM": {
+      "min": [
+        -0.07,
+        0,
+        -0.0725
+      ],
+      "max": [
+        0.07,
+        0.048,
+        0.0725
+      ],
+      "size": [
+        0.14,
+        0.048,
+        0.145
+      ],
+      "baseCenter": [
+        0,
+        0,
+        0
+      ]
+    },
+    "gripM": [
+      0,
+      0.023,
+      0.0085
+    ],
+    "triangles": 2188,
+    "materialCount": 3,
+    "bytes": 105416,
+    "ms": 1445,
+    "cached": false,
+    "previewPath": "docs/previews-tier2/03-brass-eyeglasses.png"
+  },
+  {
+    "slug": "04-distillation-alembic",
+    "label": "Copper distillation alembic with coil condenser and glass flask",
+    "specHash": "5997b67715a0b1a5c9cd3e389bd199810b2740a3a0fb65e20a138492d867cd56",
+    "glbSha256": "a5424e490929dabb96e5f02f17fa7d4ad62abd48f5129e2b618fc9501a809bd4",
+    "dimsM": [
+      0.52,
+      0.46,
+      0.24
+    ],
+    "boundsM": {
+      "min": [
+        -0.26,
+        0,
+        -0.12
+      ],
+      "max": [
+        0.26,
+        0.46,
+        0.12
+      ],
+      "size": [
+        0.52,
+        0.46,
+        0.24
+      ],
+      "baseCenter": [
+        0,
+        0,
+        0
+      ]
+    },
+    "gripM": [
+      -0.0154,
+      0.2256,
+      0
+    ],
+    "triangles": 3550,
+    "materialCount": 8,
+    "bytes": 202992,
+    "ms": 1466,
+    "cached": false,
+    "previewPath": "docs/previews-tier2/04-distillation-alembic.png"
+  },
+  {
+    "slug": "05-spinning-wheel",
+    "label": "Wooden Saxony treadle spinning wheel with flyer and bobbin",
+    "specHash": "48b4bc825085bc928aae3830bf21fc3a393a8d1b171e9030b8dbe75740ef6ec7",
+    "glbSha256": "5fcfa629b69cc608121f05025b79c0869aaf2f5cf4b49240bc15efe74cac121c",
+    "dimsM": [
+      0.78,
+      0.86,
+      0.36
+    ],
+    "boundsM": {
+      "min": [
+        -0.39,
+        0,
+        -0.18
+      ],
+      "max": [
+        0.39,
+        0.86,
+        0.18
+      ],
+      "size": [
+        0.78,
+        0.86,
+        0.36
+      ],
+      "baseCenter": [
+        0,
+        0,
+        0
+      ]
+    },
+    "gripM": [
+      -0.0382,
+      0.4294,
+      0
+    ],
+    "triangles": 2664,
+    "materialCount": 5,
+    "bytes": 145080,
+    "ms": 1571,
+    "cached": false,
+    "previewPath": "docs/previews-tier2/05-spinning-wheel.png"
+  },
+  {
+    "slug": "06-fishing-rod",
+    "label": "Split-bamboo fishing rod with metal spinning reel and bobber",
+    "specHash": "64b78ef35dae4c18c9334b841350ae99b1a64fbeb5ea70630cae24c7711a86e4",
+    "glbSha256": "2ff3a76afef94b898fecdf0e2b2dadca0885bdc0f51ac85daa1812485015b171",
+    "dimsM": [
+      0.12,
+      0.42,
+      1.45
+    ],
+    "boundsM": {
+      "min": [
+        -0.06,
+        0,
+        -0.725
+      ],
+      "max": [
+        0.06,
+        0.42,
+        0.725
+      ],
+      "size": [
+        0.12,
+        0.42,
+        1.45
+      ],
+      "baseCenter": [
+        0,
+        0,
+        0
+      ]
+    },
+    "gripM": [
+      -0.0308,
+      0.2226,
+      -0.0326
+    ],
+    "triangles": 3184,
+    "materialCount": 9,
+    "bytes": 143364,
+    "ms": 1464,
+    "cached": false,
+    "previewPath": "docs/previews-tier2/06-fishing-rod.png"
+  },
+  {
+    "slug": "07-wooden-compass",
+    "label": "Hinged wooden pocket compass with brass bezel and glass cover",
+    "specHash": "7935a8cccff9457e9ef96d9d13bd7b97f786e05f81601099950a8935f9c294c2",
+    "glbSha256": "a764444e08c4662f02ec3c6cca5669dd57d1ddaff4c85de000151b3fd76e5149",
+    "dimsM": [
+      0.11,
+      0.105,
+      0.148
+    ],
+    "boundsM": {
+      "min": [
+        -0.055,
+        0,
+        -0.074
+      ],
+      "max": [
+        0.055,
+        0.105,
+        0.074
+      ],
+      "size": [
+        0.11,
+        0.105,
+        0.148
+      ],
+      "baseCenter": [
+        0,
+        0,
+        0
+      ]
+    },
+    "gripM": [
+      0,
+      0.0471,
+      0.0185
+    ],
+    "triangles": 3136,
+    "materialCount": 6,
+    "bytes": 148756,
+    "ms": 1503,
+    "cached": false,
+    "previewPath": "docs/previews-tier2/07-wooden-compass.png"
+  },
+  {
+    "slug": "08-parasol-umbrella",
+    "label": "Crimson silk and bamboo parasol umbrella",
+    "specHash": "9081269dd2e2d5abcf5f15fb05e53991a09027c64695b406a63e70d4f94afd10",
+    "glbSha256": "0172bf558728b4f8b1ac2c63812d6edb5fa1ec0d2ceb2bb2d600d35c09e8762f",
+    "dimsM": [
+      0.84,
+      0.82,
+      0.84
+    ],
+    "boundsM": {
+      "min": [
+        -0.42,
+        0,
+        -0.42
+      ],
+      "max": [
+        0.42,
+        0.82,
+        0.42
+      ],
+      "size": [
+        0.84,
+        0.82,
+        0.84
+      ],
+      "baseCenter": [
+        0,
+        0,
+        0
+      ]
+    },
+    "gripM": [
+      0,
+      0.4004,
+      0
+    ],
+    "triangles": 1336,
+    "materialCount": 4,
+    "bytes": 86384,
+    "ms": 1468,
+    "cached": false,
+    "previewPath": "docs/previews-tier2/08-parasol-umbrella.png"
+  },
+  {
+    "slug": "09-wooden-lyre-harp",
+    "label": "Carved wooden 7-string lyre harp with bone tuning pegs",
+    "specHash": "e1236fc56f20cb0d555fea1295f6a0a288dec4348b3f5b79a3f93b1a38ea5357",
+    "glbSha256": "ab488644f4a1ab12ad30e83a6cbb0c0a7f03bc1b8705c8f863b6bf8efa7837eb",
+    "dimsM": [
+      0.34,
+      0.52,
+      0.09
+    ],
+    "boundsM": {
+      "min": [
+        -0.17,
+        0,
+        -0.045
+      ],
+      "max": [
+        0.17,
+        0.52,
+        0.045
+      ],
+      "size": [
+        0.34,
+        0.52,
+        0.09
+      ],
+      "baseCenter": [
+        0,
+        0,
+        0
+      ]
+    },
+    "gripM": [
+      0,
+      0.267,
+      -0.0021
+    ],
+    "triangles": 2280,
+    "materialCount": 5,
+    "bytes": 127876,
+    "ms": 1471,
+    "cached": false,
+    "previewPath": "docs/previews-tier2/09-wooden-lyre-harp.png"
+  },
+  {
+    "slug": "10-canvas-backpack",
+    "label": "Forest canvas field backpack with rolled blanket and leather straps",
+    "specHash": "6575e6f580a462a66b25be27ebbdf69dd2eb66df1deee1c8676fa35192c63f43",
+    "glbSha256": "c84e76bd5f39b7fb5bcda77e761e41a0e6244aa946ebfb0c9977668974d221a0",
+    "dimsM": [
+      0.34,
+      0.46,
+      0.22
+    ],
+    "boundsM": {
+      "min": [
+        -0.17,
+        0,
+        -0.11
+      ],
+      "max": [
+        0.17,
+        0.46,
+        0.11
+      ],
+      "size": [
+        0.34,
+        0.46,
+        0.22
+      ],
+      "baseCenter": [
+        0,
+        0,
+        0
+      ]
+    },
+    "gripM": [
+      0,
+      0.2201,
+      0.0086
+    ],
+    "triangles": 3236,
+    "materialCount": 4,
+    "bytes": 148772,
+    "ms": 1413,
+    "cached": false,
+    "previewPath": "docs/previews-tier2/10-canvas-backpack.png"
+  },
+  {
+    "slug": "11-wooden-chair",
+    "label": "Crafted oak ladder-back wooden chair",
+    "specHash": "8b6ae75d99de7809ee0a7ed388a4bcbe5bfca673f8f589ad054636567f09ae1f",
+    "glbSha256": "f8ad4dac376473f7de63a41694fafae546d3f36446d5351da82f6c62e618ff0d",
+    "dimsM": [
+      0.46,
+      0.88,
+      0.48
+    ],
+    "boundsM": {
+      "min": [
+        -0.23,
+        0,
+        -0.24
+      ],
+      "max": [
+        0.23,
+        0.88,
+        0.24
+      ],
+      "size": [
+        0.46,
+        0.88,
+        0.48
+      ],
+      "baseCenter": [
+        0,
+        0,
+        0
+      ]
+    },
+    "gripM": [
+      0,
+      0.4319,
+      0.0164
+    ],
+    "triangles": 2392,
+    "materialCount": 2,
+    "bytes": 114956,
+    "ms": 1468,
+    "cached": false,
+    "previewPath": "docs/previews-tier2/11-wooden-chair.png"
+  },
+  {
+    "slug": "12-iron-brazier-stove",
+    "label": "Cast-iron tripod brazier stove with glowing charcoal embers",
+    "specHash": "c579a62df520b094db1294d8d6ad782fb86d62535581a398be4c5c0a58db2f62",
+    "glbSha256": "4293d91fb1841cf51c857b779650a177694c6df1ccdc3ebc8f17bc2c0de6be66",
+    "dimsM": [
+      0.42,
+      0.52,
+      0.42
+    ],
+    "boundsM": {
+      "min": [
+        -0.21,
+        0,
+        -0.21
+      ],
+      "max": [
+        0.21,
+        0.52,
+        0.21
+      ],
+      "size": [
+        0.42,
+        0.52,
+        0.42
+      ],
+      "baseCenter": [
+        0,
+        0,
+        0
+      ]
+    },
+    "gripM": [
+      0,
+      0.2724,
+      0
+    ],
+    "triangles": 3516,
+    "materialCount": 5,
+    "bytes": 198352,
+    "ms": 1603,
+    "cached": false,
+    "previewPath": "docs/previews-tier2/12-iron-brazier-stove.png"
+  }
+]
