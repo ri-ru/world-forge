@@ -12,6 +12,7 @@ import json
 import math
 import os
 import random
+import re
 import sys
 import time
 
@@ -42,22 +43,31 @@ MATERIAL_PRESETS = {
     'linen':    {'rgb': (0.68, 0.62, 0.52), 'rgb2': (0.52, 0.46, 0.37), 'rough': 0.88, 'metal': 0.00, 'pattern': 'cloth'},
     'feather':  {'rgb': (0.78, 0.73, 0.63), 'rgb2': (0.52, 0.47, 0.38), 'rough': 0.76, 'metal': 0.00, 'pattern': 'fiber'},
     'resin':    {'rgb': (0.16, 0.12, 0.09), 'rgb2': (0.08, 0.06, 0.05), 'rough': 0.42, 'metal': 0.00, 'pattern': 'stone'},
+    'bone':     {'rgb': (0.85, 0.80, 0.69), 'rgb2': (0.67, 0.60, 0.48), 'rough': 0.42, 'metal': 0.00, 'pattern': 'stone'},
+    'glass':    {'rgb': (0.76, 0.88, 0.90), 'rgb2': (0.56, 0.72, 0.76), 'rough': 0.10, 'metal': 0.06, 'pattern': 'metal'},
+    'glaze':    {'rgb': (0.54, 0.39, 0.22), 'rgb2': (0.34, 0.22, 0.12), 'rough': 0.26, 'metal': 0.02, 'pattern': 'clay'},
 }
 
 
 def resolve_material_preset(name_hint: str) -> str:
     s = (name_hint or '').lower()
+    if any(k in s for k in ('glass', 'crystal', 'mica', 'pane')):
+        return 'glass'
+    if any(k in s for k in ('bone', 'ivory', 'antler', 'horn', 'tusk')):
+        return 'bone'
+    if any(k in s for k in ('glaze', 'glazed', 'stoneware', 'porcelain')):
+        return 'glaze'
     if any(k in s for k in ('flint', 'obsidian', 'chert')):
         return 'flint'
     if any(k in s for k in ('iron', 'steel', 'metal', 'forged')):
         return 'iron'
     if any(k in s for k in ('bronze', 'copper', 'brass', 'gold')):
         return 'bronze'
-    if any(k in s for k in ('clay', 'terracotta', 'ceramic', 'pottery', 'earthenware')):
+    if any(k in s for k in ('clay', 'terracotta', 'ceramic', 'pottery', 'earthenware', 'mudbrick', 'adobe', 'brick')):
         return 'clay'
-    if any(k in s for k in ('stone', 'granite', 'basalt', 'slate', 'rock', 'pebble')):
+    if any(k in s for k in ('stone', 'granite', 'basalt', 'slate', 'rock', 'pebble', 'sandstone')):
         return 'stone'
-    if any(k in s for k in ('leather', 'hide', 'rawhide', 'suede')):
+    if any(k in s for k in ('leather', 'hide', 'rawhide', 'suede', 'buckskin')):
         return 'leather'
     if any(k in s for k in ('linen', 'canvas', 'cotton')):
         return 'linen'
@@ -77,11 +87,53 @@ def resolve_material_preset(name_hint: str) -> str:
         return 'feather'
     if any(k in s for k in ('resin', 'pitch', 'tar', 'charcoal')):
         return 'resin'
-    if any(k in s for k in ('oak', 'ash', 'hickory', 'walnut', 'hardwood', 'yew')):
+    if any(k in s for k in ('oak', 'ash', 'hickory', 'walnut', 'hardwood', 'yew', 'cedar', 'elm')):
         return 'hardwood'
     if any(k in s for k in ('endgrain',)):
         return 'endgrain'
     return 'wood'
+
+
+METAL_KEYWORDS = ('iron', 'steel', 'bronze', 'copper', 'brass', 'metal', 'forged', 'gold', 'silver', 'tin', 'pewter')
+
+
+def spec_has_metal(spec: dict) -> bool:
+    """Return True only when spec.materials contains a metal (or label/shapeNotes asks for metal when materials are empty)."""
+    mats = spec.get('materials') or []
+    for m in mats:
+        name = (m.get('name') or '').lower()
+        role = (m.get('role') or '').lower()
+        if any(k in name or k in role for k in METAL_KEYWORDS):
+            return True
+    text = f"{spec.get('label', '')} {spec.get('shapeNotes', '')}".lower()
+    if any(neg in text for neg in ('wood-only', 'wood only', 'all-wood', 'all wood', 'no metal', 'no iron', 'without metal', 'without iron')):
+        return False
+    if mats:
+        return False
+    return any(k in text for k in METAL_KEYWORDS)
+
+
+def _word_match(text: str, keywords: tuple) -> bool:
+    for kw in keywords:
+        if re.search(r'(?:^|[^a-z0-9])' + re.escape(kw) + r'(?:$|[^a-z0-9])', text):
+            return True
+    return False
+
+
+def match_subkind(spec: dict, rules: list, default: str) -> str:
+    """Match sub-archetype by prioritizing kind -> label -> shapeNotes using word boundaries."""
+    fields = (
+        (spec.get('kind') or '').lower(),
+        (spec.get('label') or '').lower(),
+        (spec.get('shapeNotes') or '').lower(),
+    )
+    for field in fields:
+        if not field:
+            continue
+        for sub_name, keywords in rules:
+            if _word_match(field, keywords):
+                return sub_name
+    return default
 
 
 def pick_spec_material(spec: dict, roles: tuple, fallback: str) -> str:
@@ -574,10 +626,239 @@ def build_cordage(spec, dims):
     return parts, grip
 
 
+def rotate_parts_euler(parts: list, euler_xyz: tuple):
+    rot_m = Euler(euler_xyz, 'XYZ').to_matrix().to_4x4()
+    for obj in parts:
+        obj.matrix_world = rot_m @ obj.matrix_world
+
+
 def build_bow(spec, dims):
-    """Tapered curved wooden recurve stave with carved nocks, leather grip wrap, and taut bowstring."""
+    """Differentiated ranged tools: recurve hunting bow, woven shepherd's sling, or hooked atlatl spear-thrower."""
     W, H, D = dims
     parts = []
+    sub = match_subkind(spec, [
+        ('sling', ('sling', 'shepherd')),
+        ('atlatl', ('atlatl', 'spear-thrower', 'spear_thrower', 'thrower')),
+        ('bow', ('bow', 'recurve', 'longbow', 'shortbow')),
+    ], 'bow')
+
+    if sub == 'sling':
+        mat_pouch = pick_spec_material(spec, ('pouch', 'cradle', 'leather', 'body'), 'leather')
+        mat_cord = pick_spec_material(spec, ('cord', 'string', 'braid', 'fiber', 'rope'), 'cord')
+        mat_bind = pick_spec_material(spec, ('binding', 'trim', 'sinew', 'stitch'), 'sinew')
+
+        flat_layout = H < max(W, D) * 0.45
+        span = max(W, D) if flat_layout else H
+        cord_r = max(0.004, span * 0.015)
+
+        if flat_layout:
+            # Laid out on the ground in a graceful open horseshoe: leather cradle at -Y, braided cords curving around to +Y
+            pouch_len = W * 0.36
+            pouch_w = D * 0.24
+            pouch_h = max(cord_r * 3.2, H * 0.72)
+            pouch_y = -D * 0.26
+
+            # Sculpted boat-shaped cupped cradle pouch (double-walled watertight mesh)
+            bm = bmesh.new()
+            u_n, v_n = 15, 9
+            thick = max(0.004, pouch_h * 0.16)
+            outer_g, inner_g = [], []
+            for ui in range(u_n):
+                u = (ui / (u_n - 1)) * 2.0 - 1.0  # -1..+1 along X
+                width_u = math.cos(u * math.pi * 0.48) ** 0.85
+                o_row, i_row = [], []
+                for vi in range(v_n):
+                    v = (vi / (v_n - 1)) * 2.0 - 1.0  # -1..+1 across pouch width
+                    px = u * pouch_len * 0.5
+                    py = pouch_y + v * pouch_w * 0.5 * width_u
+                    # Cupped bowl depression in middle, raised tapered ends
+                    cup = (v * v) * pouch_h * 0.72 + (u * u) * pouch_h * 0.26
+                    pz = thick + cup
+                    o_row.append(bm.verts.new((px, py, max(0.0, pz - thick))))
+                    i_row.append(bm.verts.new((px, py, pz)))
+                outer_g.append(o_row)
+                inner_g.append(i_row)
+            for ui in range(u_n - 1):
+                for vi in range(v_n - 1):
+                    bm.faces.new((inner_g[ui][vi], inner_g[ui + 1][vi], inner_g[ui + 1][vi + 1], inner_g[ui][vi + 1]))
+                    bm.faces.new((outer_g[ui][vi], outer_g[ui][vi + 1], outer_g[ui + 1][vi + 1], outer_g[ui + 1][vi]))
+            for ui in range(u_n - 1):
+                bm.faces.new((outer_g[ui][0], outer_g[ui + 1][0], inner_g[ui + 1][0], inner_g[ui][0]))
+                bm.faces.new((outer_g[ui][-1], inner_g[ui][-1], inner_g[ui + 1][-1], outer_g[ui + 1][-1]))
+            for vi in range(v_n - 1):
+                bm.faces.new((outer_g[0][vi], inner_g[0][vi], inner_g[0][vi + 1], outer_g[0][vi + 1]))
+                bm.faces.new((outer_g[-1][vi], outer_g[-1][vi + 1], inner_g[-1][vi + 1], inner_g[-1][vi]))
+            pouch = make_mesh_from_bm('SlingCradle', bm)
+            register_part(pouch, mat_pouch, parts, smooth=True)
+
+            # Stitched perimeter welt along cradle pouch edges
+            for side_sgn in (-1, 1):
+                rim_pts = []
+                for ui in range(u_n):
+                    u = (ui / (u_n - 1)) * 2.0 - 1.0
+                    width_u = math.cos(u * math.pi * 0.48) ** 0.85
+                    px = u * pouch_len * 0.5
+                    py = pouch_y + side_sgn * pouch_w * 0.5 * width_u
+                    pz = thick + pouch_h * 0.72 + (u * u) * pouch_h * 0.26
+                    rim_pts.append((px, py, pz))
+                welt = create_tube(f'CradleWelt_{side_sgn}', rim_pts, cord_r * 0.65, sides=6)
+                register_part(welt, mat_bind, parts, smooth=True)
+
+            # Twin braided retention cords sweeping out from cradle ends into curved arcs
+            tip_z = thick + pouch_h * 0.52
+            for sgn, cname in [(-1, 'RetentionCord'), (1, 'ReleaseCord')]:
+                c_pts = []
+                for k in range(22):
+                    t = k / 21.0
+                    # Sweep outward from pouch tip, curve toward +Y, gently converge near front
+                    ang = t * math.pi * 0.86
+                    cx = sgn * (pouch_len * 0.48 + W * 0.26 * math.sin(ang) - W * 0.14 * (t ** 1.6))
+                    cy = pouch_y + D * 0.58 * (t ** 1.15) - D * 0.08 * math.sin(t * math.pi)
+                    cz = tip_z * (1.0 - t) + cord_r * 1.15 * t + cord_r * 0.35 * math.sin(t * math.pi * 3.0)
+                    c_pts.append((cx, cy, cz))
+                # Dual twisted strands for authentic braided look
+                for st_i in range(2):
+                    phase = st_i * math.pi
+                    st_pts = []
+                    for k, (cx, cy, cz) in enumerate(c_pts):
+                        tw = k * 0.85 + phase
+                        off = cord_r * 0.42
+                        st_pts.append((cx + math.cos(tw) * off, cy + math.sin(tw) * off * 0.4, cz + math.sin(tw) * off))
+                    strand = create_tube(f'{cname}_S{st_i}', st_pts, cord_r * 0.72, sides=6)
+                    register_part(strand, mat_cord, parts, smooth=True)
+
+                # Binding collar at cradle junction
+                collar = create_torus(f'CradleEyelet_{sgn}', cord_r * 1.45, cord_r * 0.48, maj_segs=14, min_segs=6,
+                                      loc=(sgn * pouch_len * 0.49, pouch_y, tip_z), rot=(0, math.pi * 0.5, 0))
+                register_part(collar, mat_bind, parts, smooth=True)
+
+                end_p = c_pts[-1]
+                if sgn == -1:
+                    # Finger retention loop at end of left cord
+                    loop_r = max(cord_r * 3.2, min(W, D) * 0.075)
+                    floop = create_torus('FingerLoop', loop_r, cord_r * 0.82, maj_segs=22, min_segs=8,
+                                         loc=(end_p[0] + loop_r * 0.55, end_p[1] + loop_r * 0.55, cord_r * 1.1))
+                    register_part(floop, mat_cord, parts, smooth=True)
+                    knot = create_sphere('LoopKnot', cord_r * 1.4, segs=10, rings=8, loc=end_p)
+                    register_part(knot, mat_bind, parts, smooth=True)
+                else:
+                    # Knotted release toggle / tassel tab at end of right cord
+                    rknot = create_sphere('ReleaseKnot', cord_r * 1.85, segs=12, rings=8, loc=end_p)
+                    register_part(rknot, mat_bind, parts, smooth=True)
+                    for ti in (-1, 0, 1):
+                        tass = create_tube(f'ReleaseTassel_{ti}', [
+                            end_p,
+                            (end_p[0] - cord_r * (2.5 + ti * 0.8), end_p[1] + cord_r * (3.2 + abs(ti)), cord_r * 0.9),
+                        ], [cord_r * 0.55, cord_r * 0.3], sides=6)
+                        register_part(tass, mat_cord, parts, smooth=True)
+
+            return parts, [0.0, round(H * 0.5, 4), 0.0]
+        else:
+            # Standing hung U-sling with cradle pouch at bottom and twin cords rising to top finger loop + release knot
+            pouch_w = W * 0.48
+            pouch_d = D * 0.72
+            pouch_h = H * 0.22
+            bm = bmesh.new()
+            u_n, v_n = 15, 9
+            thick = max(0.004, min(W, D) * 0.04)
+            outer_g, inner_g = [], []
+            for ui in range(u_n):
+                u = (ui / (u_n - 1)) * 2.0 - 1.0
+                w_u = math.cos(u * math.pi * 0.48) ** 0.85
+                o_r, i_r = [], []
+                for vi in range(v_n):
+                    v = (vi / (v_n - 1)) * 2.0 - 1.0
+                    px = u * pouch_w * 0.5
+                    py = v * pouch_d * 0.5 * w_u
+                    pz = thick + (u * u) * pouch_h * 0.75 + (v * v) * pouch_h * 0.32
+                    o_r.append(bm.verts.new((px, py, max(0.0, pz - thick))))
+                    i_r.append(bm.verts.new((px, py, pz)))
+                outer_g.append(o_r)
+                inner_g.append(i_r)
+            for ui in range(u_n - 1):
+                for vi in range(v_n - 1):
+                    bm.faces.new((inner_g[ui][vi], inner_g[ui + 1][vi], inner_g[ui + 1][vi + 1], inner_g[ui][vi + 1]))
+                    bm.faces.new((outer_g[ui][vi], outer_g[ui][vi + 1], outer_g[ui + 1][vi + 1], outer_g[ui + 1][vi]))
+            pouch = make_mesh_from_bm('SlingCradleUpright', bm)
+            register_part(pouch, mat_pouch, parts, smooth=True)
+            for sgn in (-1, 1):
+                c_pts = [
+                    (sgn * pouch_w * 0.49, 0.0, pouch_h * 0.85),
+                    (sgn * W * 0.34, 0.0, H * 0.48),
+                    (sgn * W * 0.16, 0.0, H * 0.88),
+                ]
+                cord = create_tube(f'UprightCord_{sgn}', c_pts, cord_r, sides=8)
+                register_part(cord, mat_cord, parts, smooth=True)
+            floop = create_torus('FingerLoopUp', W * 0.09, cord_r * 0.8, maj_segs=20, min_segs=8,
+                                 loc=(-W * 0.16, 0.0, H * 0.93), rot=(math.pi * 0.5, 0, 0))
+            register_part(floop, mat_cord, parts, smooth=True)
+            rknot = create_sphere('ReleaseKnotUp', cord_r * 1.8, segs=10, rings=8, loc=(W * 0.16, 0.0, H * 0.89))
+            register_part(rknot, mat_bind, parts, smooth=True)
+            return parts, [0.0, round(H * 0.82, 4), 0.0]
+
+    if sub == 'atlatl':
+        mat_wood = pick_spec_material(spec, ('body', 'shaft', 'wood', 'frame'), 'hardwood')
+        mat_spur = pick_spec_material(spec, ('spur', 'hook', 'tip', 'bone'), 'bone')
+        mat_grip = pick_spec_material(spec, ('grip', 'loop', 'leather', 'binding'), 'leather')
+        mat_weight = pick_spec_material(spec, ('weight', 'stone', 'bannerstone'), 'stone')
+
+        horizontal = W > H * 1.4
+        length = W if horizontal else H
+        shaft_r = max(0.009, length * 0.022)
+        n_pts = 18
+        pts = []
+        rads = []
+        for i in range(n_pts):
+            u = i / (n_pts - 1)
+            z = u * length
+            # Subtle ergonomic upward recurve near tail hook
+            x = length * 0.025 * math.sin(u * math.pi * 1.2)
+            pts.append((x, 0.0, z))
+            r = shaft_r * (0.86 + 0.34 * math.sin(u * math.pi * 0.85))
+            rads.append(r)
+        shaft = create_tube('AtlatlShaft', pts, rads, sides=12, oval_ratio=0.58)
+        register_part(shaft, mat_wood, parts, smooth=True)
+
+        # Hooked bone/antler spur at top tail (u ~ 0.95) pointing back toward grip
+        p_tail = Vector(pts[-2])
+        spur_pts = [
+            (p_tail.x, 0.0, p_tail.z - shaft_r * 0.4),
+            (p_tail.x + shaft_r * 1.6, 0.0, p_tail.z + shaft_r * 1.8),
+            (p_tail.x + shaft_r * 2.6, 0.0, p_tail.z + shaft_r * 0.4),
+        ]
+        spur = create_tube('AtlatlSpur', spur_pts, [shaft_r * 0.55, shaft_r * 0.46, shaft_r * 0.20], sides=8)
+        register_part(spur, mat_spur, parts, smooth=True)
+        for k in range(3):
+            wrap = create_torus(f'SpurWrap_{k}', shaft_r * 1.05, shaft_r * 0.24, maj_segs=14, min_segs=6,
+                                loc=(p_tail.x, 0.0, p_tail.z - shaft_r * (0.8 - k * 0.5)))
+            register_part(wrap, 'sinew', parts, smooth=True)
+
+        # Twin leather finger loops lashed near handle (u ~ 0.22)
+        p_grip = Vector(pts[3])
+        for sgn in (-1, 1):
+            floop = create_torus(f'AtlatlFingerLoop_{sgn}', shaft_r * 1.75, shaft_r * 0.36, maj_segs=18, min_segs=7,
+                                 loc=(p_grip.x, sgn * shaft_r * 1.65, p_grip.z), rot=(0, math.pi * 0.5, 0),
+                                 scale=(1.15, 0.9, 1.0))
+            register_part(floop, mat_grip, parts, smooth=True)
+        grip_wrap = create_cylinder('AtlatlGripWrap', shaft_r * 1.18, shaft_r * 1.12, length * 0.14, segs=14,
+                                    loc=(p_grip.x, 0.0, p_grip.z - length * 0.05), bevel=0.002)
+        register_part(grip_wrap, mat_grip, parts, smooth=True)
+
+        # Carved stone counterweight lashed mid-shaft (u ~ 0.55)
+        p_mid = Vector(pts[n_pts // 2])
+        wt = create_sphere('AtlatlWeight', shaft_r * 1.85, segs=14, rings=10,
+                           loc=(p_mid.x - shaft_r * 1.35, 0.0, p_mid.z), scale=(0.72, 0.85, 1.75))
+        register_part(wt, mat_weight, parts, smooth=True)
+        for k in (-1, 1):
+            wband = create_torus(f'WeightLash_{k}', shaft_r * 1.85, shaft_r * 0.24, maj_segs=16, min_segs=6,
+                                 loc=(p_mid.x - shaft_r * 0.6, 0.0, p_mid.z + k * shaft_r * 1.1), scale=(1.2, 0.85, 1.0))
+            register_part(wband, 'sinew', parts, smooth=True)
+
+        if horizontal:
+            rotate_parts_euler(parts, (0.0, math.pi * 0.5, 0.0))
+            return parts, [round(-W * 0.28, 4), round(H * 0.5, 4), 0.0]
+        return parts, [0.0, round(H * 0.20, 4), 0.0]
+
     mat_wood = pick_spec_material(spec, ('body', 'stave', 'frame', 'wood'), 'hardwood')
     mat_grip = pick_spec_material(spec, ('grip', 'handle', 'wrap', 'binding'), 'leather')
     mat_str = pick_spec_material(spec, ('string', 'cord', 'fiber'), 'grass')
@@ -705,19 +986,120 @@ def build_arrow(spec, dims):
 
 
 def build_pot(spec, dims):
-    """Thick-walled hollow revolved terracotta amphora/pot/bowl with rolled lip and loop handles."""
+    """Differentiated vessels: coopered staved bucket/pail, spouted jug, hollow bowl, cup, or terracotta amphora/pot."""
     W, H, D = dims
     parts = []
+    sub = match_subkind(spec, [
+        ('bucket', ('bucket', 'pail', 'tub')),
+        ('jug', ('jug', 'pitcher', 'ewer')),
+        ('cup', ('cup', 'mug', 'tankard', 'goblet')),
+        ('bowl', ('bowl', 'dish', 'basin', 'plate')),
+        ('pot', ('amphora', 'pot', 'jar', 'vessel', 'urn')),
+    ], 'pot')
+
+    if sub == 'bucket':
+        has_metal = spec_has_metal(spec)
+        mat_stave = pick_spec_material(spec, ('body', 'stave', 'wood', 'plank'), 'wood')
+        mat_hoop = pick_spec_material(spec, ('hoop', 'rim', 'band', 'handle', 'iron', 'metal'), 'iron' if has_metal else 'cord')
+        mat_grip = pick_spec_material(spec, ('grip', 'roller', 'wood'), 'hardwood')
+
+        body_h = H * 0.68
+        r_bot = min(W, D) * 0.36
+        r_top = min(W, D) * 0.48
+        stave_t = max(0.010, r_top * 0.11)
+        n_staves = 14
+        slope_ang = math.atan2(r_top - r_bot, body_h)
+        stave_len = math.hypot(body_h, r_top - r_bot)
+
+        # 14 distinct beveled tapered coopered wooden staves forming a hollow flared barrel
+        for i in range(n_staves):
+            ang = 2.0 * math.pi * i / n_staves
+            r_mid = (r_bot + r_top) * 0.5
+            w_bot = (2.0 * math.pi * r_bot / n_staves) * 0.96
+            w_top = (2.0 * math.pi * r_top / n_staves) * 0.96
+            # Trapezoidal stave prism in local coords (X=thickness, Y=width, Z=length)
+            bm = bmesh.new()
+            hl = stave_len * 0.5
+            ht = stave_t * 0.5
+            hb = w_bot * 0.5
+            hp = w_top * 0.5
+            v = [
+                bm.verts.new((-ht, -hb, -hl)), bm.verts.new((ht, -hb, -hl)),
+                bm.verts.new((ht, hb, -hl)), bm.verts.new((-ht, hb, -hl)),
+                bm.verts.new((-ht, -hp, hl)), bm.verts.new((ht, -hp, hl)),
+                bm.verts.new((ht, hp, hl)), bm.verts.new((-ht, hp, hl)),
+            ]
+            bm.faces.new((v[0], v[3], v[2], v[1]))
+            bm.faces.new((v[4], v[5], v[6], v[7]))
+            bm.faces.new((v[0], v[1], v[5], v[4]))
+            bm.faces.new((v[1], v[2], v[6], v[5]))
+            bm.faces.new((v[2], v[3], v[7], v[6]))
+            bm.faces.new((v[3], v[0], v[4], v[7]))
+            bmesh.ops.bevel(bm, geom=list(bm.edges), offset=stave_t * 0.16, segments=1, affect='EDGES', clamp_overlap=True)
+            stave = make_mesh_from_bm(f'BucketStave_{i}', bm)
+            stave.rotation_euler = Euler((0.0, slope_ang, ang), 'XYZ')
+            stave.location = Vector((r_mid * math.cos(ang), r_mid * math.sin(ang), body_h * 0.5))
+            register_part(stave, mat_stave, parts, smooth=True)
+
+        # Solid recessed wooden bucket floor disc inside lower staves
+        floor_z = body_h * 0.08
+        floor_r = r_bot + (r_top - r_bot) * 0.08 - stave_t * 0.25
+        floor = create_cylinder('BucketFloor', floor_r, floor_r, stave_t * 1.15, segs=24, loc=(0, 0, floor_z))
+        register_part(floor, mat_stave, parts, smooth=True)
+
+        # Two iron/rope cooperage hoops encircling exterior
+        for h_idx, frac in enumerate((0.22, 0.78)):
+            hz = body_h * frac
+            hr = r_bot + (r_top - r_bot) * frac + stave_t * 0.56
+            hoop_h = body_h * 0.075
+            hoop_t = max(0.004, stave_t * 0.35)
+            h_prof = [
+                (hr - hoop_t * 0.3, hz - hoop_h * 0.5),
+                (hr + hoop_t, hz - hoop_h * 0.45),
+                (hr + hoop_t, hz + hoop_h * 0.45),
+                (hr - hoop_t * 0.3, hz + hoop_h * 0.5),
+            ]
+            hoop = create_lathe_z(f'BucketHoop_{h_idx}', h_prof, segs=32, closed_loop=True)
+            register_part(hoop, mat_hoop, parts, smooth=True)
+
+        # Twin iron ear lugs at +/-X rim + arched bail handle + turned wooden grip roller
+        bail_r = max(0.005, r_top * 0.042)
+        lug_z = body_h + bail_r * 1.2
+        for sgn in (-1, 1):
+            lug = create_box(f'BucketLug_{sgn}', (stave_t * 0.9, stave_t * 1.4, body_h * 0.14),
+                             loc=(sgn * (r_top + stave_t * 0.5), 0.0, body_h * 0.96), bevel=stave_t * 0.18)
+            register_part(lug, mat_hoop, parts, smooth=True)
+            eye = create_torus(f'BucketEye_{sgn}', bail_r * 1.65, bail_r * 0.65, maj_segs=14, min_segs=6,
+                               loc=(sgn * (r_top + stave_t * 0.6), 0.0, lug_z), rot=(math.pi * 0.5, 0, 0))
+            register_part(eye, mat_hoop, parts, smooth=True)
+
+        bail_pts = []
+        bail_span = r_top + stave_t * 0.65
+        bail_h = H - lug_z - bail_r * 1.6
+        for k in range(21):
+            a = math.pi * k / 20.0
+            bx = bail_span * math.cos(a)
+            bz = lug_z + bail_h * math.sin(a)
+            bail_pts.append((bx, 0.0, bz))
+        bail = create_tube('BucketBail', bail_pts, bail_r, sides=8)
+        register_part(bail, mat_hoop, parts, smooth=True)
+
+        # Turned wooden center handle grip on bail apex
+        grip_roller = create_cylinder('BailGrip', bail_r * 2.1, bail_r * 2.1, r_top * 0.62, segs=14,
+                                      loc=(0.0, 0.0, lug_z + bail_h), rot=(0, math.pi * 0.5, 0), bevel=bail_r * 0.6)
+        register_part(grip_roller, mat_grip, parts, smooth=True)
+
+        return parts, [0.0, round(lug_z + bail_h, 4), 0.0]
+
     mat_body = pick_spec_material(spec, ('body', 'vessel', 'clay', 'ceramic'), 'clay')
     mat_handle = pick_spec_material(spec, ('handle', 'trim', 'rim'), mat_body)
 
-    label = (spec.get('label') or '').lower()
-    kind = (spec.get('kind') or '').lower()
-    is_bowl = any(k in label or k in kind for k in ('bowl', 'cup', 'dish'))
-    has_handles = not is_bowl or ('cup' in label or 'mug' in label or 'jug' in label or 'amphora' in label or 'pot' in label)
-    single_handle = ('cup' in label or 'mug' in label or 'jug' in label) and 'amphora' not in label
+    is_bowl = sub in ('bowl', 'cup')
+    is_jug = sub == 'jug'
+    has_handles = sub in ('cup', 'jug', 'pot')
+    single_handle = sub in ('cup', 'jug')
 
-    max_r = min(W, D) * (0.42 if (has_handles and not single_handle) else 0.48)
+    max_r = min(W, D) * (0.42 if (has_handles and not single_handle) else 0.45)
     wall = max(0.008, max_r * 0.12)
 
     if is_bowl:
@@ -737,6 +1119,29 @@ def build_pot(spec, dims):
             (max_r * 0.70, H * 0.30),
             (max_r * 0.48, H * 0.12),
             (0.0, H * 0.10),
+        ]
+    elif is_jug:
+        # Narrow-necked pitcher silhouette with pinched pouring lip at +X
+        outer = [
+            (0.0, 0.0),
+            (max_r * 0.52, 0.0),
+            (max_r * 0.56, H * 0.05),
+            (max_r * 0.84, H * 0.26),
+            (max_r * 0.98, H * 0.46),
+            (max_r * 0.88, H * 0.64),
+            (max_r * 0.52, H * 0.76),
+            (max_r * 0.42, H * 0.86),
+            (max_r * 0.46, H * 0.95),
+            (max_r * 0.52, H * 0.99),
+            (max_r * 0.47, H * 1.00),
+        ]
+        inner = [
+            (max_r * 0.38, H * 0.97),
+            (max_r * 0.34, H * 0.84),
+            (max_r * 0.44, H * 0.74),
+            (max_r * 0.82, H * 0.48),
+            (max_r * 0.46, H * 0.10),
+            (0.0, H * 0.08),
         ]
     else:
         # Classic graceful amphora / storage jar silhouette with subtle turned shoulder rings
@@ -770,20 +1175,65 @@ def build_pot(spec, dims):
     vessel = create_lathe_z('PotVessel', profile, segs=36, closed_loop=False)
     register_part(vessel, mat_body, parts, smooth=True)
 
-    # Decorative turned shoulder bead ring on amphora/jars
+    # Pouring spout projecting cleanly at +X rim for jugs
+    if is_jug:
+        bm_sp = bmesh.new()
+        sp_len = max_r * 0.46
+        sp_w0 = max_r * 0.24
+        sp_w1 = max_r * 0.09
+        sp_z0 = H * 0.89
+        sp_z1 = H * 1.01
+        sp_t = wall * 0.72
+        sp_n = 7
+        o_rows, i_rows = [], []
+        for k in range(sp_n):
+            u = k / (sp_n - 1)
+            x = max_r * 0.38 + u * sp_len
+            wy = sp_w0 * (1.0 - u) + sp_w1 * u
+            z_bot = sp_z0 + u * (sp_z1 - sp_z0) * 0.78
+            z_top = H * 0.98 + u * (sp_z1 - H * 0.98)
+            o_row = [
+                bm_sp.verts.new((x, -wy, z_top)),
+                bm_sp.verts.new((x, -wy * 0.55, z_bot)),
+                bm_sp.verts.new((x, 0.0, z_bot - sp_t * 0.4)),
+                bm_sp.verts.new((x, wy * 0.55, z_bot)),
+                bm_sp.verts.new((x, wy, z_top)),
+            ]
+            i_row = [
+                bm_sp.verts.new((x, -wy + sp_t * 0.65, z_top)),
+                bm_sp.verts.new((x, -wy * 0.42, z_bot + sp_t * 0.65)),
+                bm_sp.verts.new((x, 0.0, z_bot + sp_t * 0.35)),
+                bm_sp.verts.new((x, wy * 0.42, z_bot + sp_t * 0.65)),
+                bm_sp.verts.new((x, wy - sp_t * 0.65, z_top)),
+            ]
+            o_rows.append(o_row)
+            i_rows.append(i_row)
+        for k in range(sp_n - 1):
+            for j in range(4):
+                bm_sp.faces.new((o_rows[k][j], o_rows[k + 1][j], o_rows[k + 1][j + 1], o_rows[k][j + 1]))
+                bm_sp.faces.new((i_rows[k][j], i_rows[k][j + 1], i_rows[k + 1][j + 1], i_rows[k + 1][j]))
+            bm_sp.faces.new((o_rows[k][0], i_rows[k][0], i_rows[k + 1][0], o_rows[k + 1][0]))
+            bm_sp.faces.new((o_rows[k][-1], o_rows[k + 1][-1], i_rows[k + 1][-1], i_rows[k][-1]))
+        for j in range(4):
+            bm_sp.faces.new((o_rows[-1][j], i_rows[-1][j], i_rows[-1][j + 1], o_rows[-1][j + 1]))
+        spout = make_mesh_from_bm('JugSpout', bm_sp)
+        register_part(spout, mat_body, parts, smooth=True)
+
+    # Decorative turned shoulder bead ring on amphora/jars/jugs
     if not is_bowl:
-        bead = create_torus('ShoulderBead', max_r * 0.72, wall * 0.35, maj_segs=32, min_segs=8, loc=(0, 0, H * 0.76))
+        bead = create_torus('ShoulderBead', max_r * (0.52 if is_jug else 0.72), wall * 0.35,
+                            maj_segs=32, min_segs=8, loc=(0, 0, H * 0.76))
         register_part(bead, mat_body, parts, smooth=True)
 
     # Sculpted curved loop handles (smooth cubic Bezier arch from neck to shoulder)
     if has_handles:
-        sides_to_add = [1] if single_handle else [-1, 1]
+        sides_to_add = [-1] if is_jug else ([1] if single_handle else [-1, 1])
         h_rad = max(0.007, max_r * 0.10)
         for sgn in sides_to_add:
-            p0 = Vector((sgn * max_r * 0.45, 0.0, H * 0.89))
+            p0 = Vector((sgn * max_r * (0.42 if is_jug else 0.45), 0.0, H * 0.89))
             p1 = Vector((sgn * max_r * 1.18, 0.0, H * 0.96))
-            p2 = Vector((sgn * max_r * 1.24, 0.0, H * 0.66))
-            p3 = Vector((sgn * max_r * 0.88, 0.0, H * 0.57))
+            p2 = Vector((sgn * max_r * 1.24, 0.0, H * 0.64))
+            p3 = Vector((sgn * max_r * 0.88, 0.0, H * 0.54))
             pts = []
             for k in range(15):
                 u = k / 14.0
@@ -793,7 +1243,8 @@ def build_pot(spec, dims):
             handle = create_tube(f'PotHandle_{sgn}', pts, h_rad, sides=10, cyclic=False, cap_ends=True, oval_ratio=0.68)
             register_part(handle, mat_handle, parts, smooth=True)
 
-    grip = [round(max_r * 1.06, 4) if has_handles else 0.0, round(H * 0.74, 4), 0.0]
+    grip_x = -max_r * 1.06 if is_jug else (max_r * 1.06 if has_handles else 0.0)
+    grip = [round(grip_x, 4), round(H * 0.74, 4), 0.0]
     return parts, grip
 
 
@@ -967,9 +1418,202 @@ def build_trap(spec, dims):
 
 
 def build_raft(spec, dims):
-    """6 parallel bark-and-timber logs with chamfered prow ends, 2 cross-beams, 12 rope lashings, and paddle."""
+    """Differentiated watercraft & haulers: hollowed dugout canoe/boat, curved wooden sled/travois, or lashed 6-log raft."""
     W, H, D = dims
     parts = []
+    sub = match_subkind(spec, [
+        ('canoe', ('canoe', 'boat', 'dugout', 'kayak', 'skiff', 'coracle')),
+        ('sled', ('sled', 'sledge', 'travois', 'toboggan')),
+        ('raft', ('raft', 'pontoon')),
+    ], 'raft')
+
+    if sub == 'canoe':
+        mat_hull = pick_spec_material(spec, ('body', 'hull', 'wood', 'log', 'timber'), 'hardwood')
+        mat_trim = pick_spec_material(spec, ('trim', 'gunwale', 'thwart', 'paddle', 'frame'), 'wood')
+        mat_bind = pick_spec_material(spec, ('binding', 'lashing', 'cord', 'rope'), 'cord')
+
+        rot_90 = D > W * 1.15
+        L = D if rot_90 else W
+        B = W if rot_90 else D
+
+        # Hollowed tapered dugout hull along X (-L/2..+L/2), beam along Y (-B/2..+B/2), height Z (0..H)
+        u_n = 19
+        v_n = 9  # -1 (port gunwale) .. 0 (keel) .. +1 (starboard gunwale)
+        wall_t = max(0.018, B * 0.068)
+        bm = bmesh.new()
+        outer_g, inner_g = [], []
+        port_gun, stbd_gun = [], []
+
+        for ui in range(u_n):
+            u = (ui / (u_n - 1)) * 2.0 - 1.0  # -1 stern .. +1 bow
+            au = abs(u)
+            x = u * L * 0.5
+            beam_f = max(0.035, (max(0.0, 1.0 - au ** 2.15)) ** 0.72)
+            half_b = B * 0.5 * beam_f
+            z_keel = H * 0.24 * (au ** 2.8)
+            z_gun = H * (0.76 + 0.24 * (au ** 2.1))
+            hull_h = max(wall_t * 1.6, z_gun - z_keel)
+
+            o_row, i_row = [], []
+            for vi in range(v_n):
+                v = (vi / (v_n - 1)) * 2.0 - 1.0  # -1..+1
+                av = abs(v)
+                # U-shaped canoe hull cross section with flat grounded belly and flared sides
+                y_out = v * half_b * (0.72 + 0.28 * (av ** 0.55))
+                z_out = z_keel + hull_h * (av ** 2.15)
+                o_row.append(bm.verts.new((x, y_out, z_out)))
+
+                # Inner carved cockpit cavity (thicker at solid bow/stern stems)
+                stem_fill = max(0.0, (au - 0.78) / 0.22)
+                y_in = y_out * max(0.18, (1.0 - wall_t / max(half_b, wall_t * 1.25)) * (1.0 - stem_fill * 0.65))
+                z_in = min(z_gun - wall_t * 0.2, z_out + wall_t * (1.15 - 0.85 * av) + stem_fill * hull_h * 0.45)
+                i_row.append(bm.verts.new((x, y_in, z_in)))
+            outer_g.append(o_row)
+            inner_g.append(i_row)
+            port_gun.append((x, -half_b, z_gun))
+            stbd_gun.append((x, half_b, z_gun))
+
+        for ui in range(u_n - 1):
+            for vi in range(v_n - 1):
+                bm.faces.new((outer_g[ui][vi], outer_g[ui + 1][vi], outer_g[ui + 1][vi + 1], outer_g[ui][vi + 1]))
+                bm.faces.new((inner_g[ui][vi], inner_g[ui][vi + 1], inner_g[ui + 1][vi + 1], inner_g[ui + 1][vi]))
+            # Stitch port & starboard gunwale rims
+            bm.faces.new((outer_g[ui][0], inner_g[ui][0], inner_g[ui + 1][0], outer_g[ui + 1][0]))
+            bm.faces.new((outer_g[ui][-1], outer_g[ui + 1][-1], inner_g[ui + 1][-1], inner_g[ui][-1]))
+        # Stitch bow & stern stem ends
+        for vi in range(v_n - 1):
+            bm.faces.new((outer_g[0][vi], outer_g[0][vi + 1], inner_g[0][vi + 1], inner_g[0][vi]))
+            bm.faces.new((outer_g[-1][vi], inner_g[-1][vi], inner_g[-1][vi + 1], outer_g[-1][vi + 1]))
+
+        hull = make_mesh_from_bm('DugoutHull', bm)
+        register_part(hull, mat_hull, parts, smooth=True)
+
+        # Rolled gunwale rails along port and starboard edges
+        rail_r = max(0.009, wall_t * 0.56)
+        register_part(create_tube('PortGunwale', port_gun, rail_r, sides=8), mat_trim, parts, smooth=True)
+        register_part(create_tube('StbdGunwale', stbd_gun, rail_r, sides=8), mat_trim, parts, smooth=True)
+
+        # 3 transverse wooden thwarts (benches) mortised across interior
+        thwart_t = max(0.016, H * 0.065)
+        thwart_w = max(0.075, L * 0.055)
+        for idx_t, uf in enumerate((-0.34, 0.0, 0.34)):
+            tx = uf * L * 0.5
+            bf = (max(0.0, 1.0 - abs(uf) ** 2.15)) ** 0.72
+            span_y = B * bf * 0.94
+            tz = H * (0.64 + 0.14 * (abs(uf) ** 2.1))
+            thwart = create_box(f'CanoeThwart_{idx_t}', (thwart_w, span_y, thwart_t),
+                                loc=(tx, 0.0, tz), bevel=thwart_t * 0.22)
+            register_part(thwart, mat_trim, parts, smooth=True)
+
+        # Bow and stern deck plates
+        for sgn, nm in [(-1, 'SternDeck'), (1, 'BowDeck')]:
+            dx = sgn * L * 0.41
+            deck = create_box(nm, (L * 0.11, B * 0.26, thwart_t * 0.85),
+                              loc=(dx, 0.0, H * 0.84), bevel=thwart_t * 0.18)
+            register_part(deck, mat_trim, parts, smooth=True)
+
+        # Carved wooden canoe paddle resting diagonally across center & stern thwarts
+        pad_z = H * 0.72
+        pad_r = max(0.011, B * 0.024)
+        p_shaft = create_stick_between('CanoePaddleShaft',
+                                       (-L * 0.34, -B * 0.12, pad_z),
+                                       (L * 0.14, B * 0.14, pad_z + H * 0.04),
+                                       pad_r, pad_r * 0.92, segs=10)
+        register_part(p_shaft, mat_trim, parts, smooth=True)
+        p_ang = math.atan2(B * 0.26, L * 0.48)
+        p_blade = create_box('CanoePaddleBlade', (L * 0.20, B * 0.18, pad_r * 0.85),
+                             loc=(L * 0.22, B * 0.18, pad_z + H * 0.05),
+                             rot=(0, 0, p_ang), bevel=pad_r * 0.35)
+        register_part(p_blade, mat_trim, parts, smooth=True)
+        # T-grip on paddle handle end
+        t_grip = create_cylinder('PaddleTGrip', pad_r * 0.95, pad_r * 0.95, B * 0.14, segs=10,
+                                 loc=(-L * 0.34, -B * 0.12, pad_z), rot=(math.pi * 0.5, 0, p_ang), bevel=pad_r * 0.2)
+        register_part(t_grip, mat_trim, parts, smooth=True)
+
+        if rot_90:
+            rotate_parts_euler(parts, (0.0, 0.0, math.pi * 0.5))
+        return parts, [0.0, round(H * 0.72, 4), 0.0]
+
+    if sub == 'sled':
+        mat_wood = pick_spec_material(spec, ('body', 'runner', 'frame', 'wood'), 'hardwood')
+        mat_slat = pick_spec_material(spec, ('deck', 'slat', 'plank', 'trim'), 'wood')
+        mat_rope = pick_spec_material(spec, ('rope', 'cord', 'binding', 'lashing', 'pull'), 'cord')
+
+        rot_90 = D > W * 1.15
+        L = D if rot_90 else W
+        B = W if rot_90 else D
+
+        runner_y = B * 0.38
+        runner_r = max(0.012, min(H * 0.085, B * 0.048))
+        bed_z = H * 0.56
+
+        # Twin curved wooden ski runners sweeping smoothly upward at +X front prow
+        for sgn in (-1, 1):
+            ry = sgn * runner_y
+            r_pts = []
+            # Flat grounded base from -0.46L to +0.20L
+            for k in range(8):
+                u = k / 7.0
+                r_pts.append((-L * 0.46 + u * (L * 0.66), ry, runner_r))
+            # Sweeping curved front ski upturn from +0.20L to +0.46L rising to H*0.86
+            for k in range(1, 12):
+                t = k / 11.0
+                ang = t * math.pi * 0.62
+                rx = L * 0.20 + L * 0.27 * math.sin(ang)
+                rz = runner_r + (H * 0.86 - runner_r) * (1.0 - math.cos(ang)) * 0.76
+                r_pts.append((rx, ry, rz))
+            runner = create_tube(f'SledRunner_{sgn}', r_pts, runner_r, sides=8, oval_ratio=0.58)
+            register_part(runner, mat_wood, parts, smooth=True)
+
+            # Longitudinal upper bed rail
+            rail = create_box(f'SledBedRail_{sgn}', (L * 0.68, runner_r * 1.35, runner_r * 1.25),
+                              loc=(-L * 0.11, ry, bed_z), bevel=runner_r * 0.22)
+            register_part(rail, mat_wood, parts, smooth=True)
+
+            # 3 vertical mortised stanchions supporting bed rail from runner
+            for st_i, sx in enumerate((-L * 0.38, -L * 0.12, L * 0.14)):
+                st = create_box(f'SledStanchion_{sgn}_{st_i}', (runner_r * 1.25, runner_r * 1.15, bed_z - runner_r),
+                                loc=(sx, ry, (bed_z + runner_r) * 0.5), bevel=runner_r * 0.18)
+                register_part(st, mat_wood, parts, smooth=True)
+                lash = create_torus(f'SledLash_{sgn}_{st_i}', runner_r * 1.25, runner_r * 0.28, maj_segs=12, min_segs=6,
+                                    loc=(sx, ry, bed_z))
+                register_part(lash, mat_rope, parts, smooth=True)
+
+        # 7 beveled transverse wooden deck cross-slats lashed across the bed rails
+        n_slats = 7
+        slat_w = (L * 0.64) / n_slats * 0.72
+        slat_t = max(0.010, runner_r * 0.68)
+        slat_z = bed_z + runner_r * 0.65 + slat_t * 0.5
+        for i in range(n_slats):
+            u = i / (n_slats - 1)
+            sx = -L * 0.41 + u * (L * 0.60)
+            slat = create_box(f'SledSlat_{i}', (slat_w, B * 0.94, slat_t),
+                              loc=(sx, 0.0, slat_z), bevel=slat_t * 0.2)
+            register_part(slat, mat_slat, parts, smooth=True)
+
+        # Front wooden bumper crossbar connecting the two upturned runner tips
+        front_x = L * 0.43
+        front_z = H * 0.78
+        fbar = create_cylinder('SledFrontBar', runner_r * 0.85, runner_r * 0.85, B * 0.86, segs=12,
+                               loc=(front_x, 0.0, front_z), rot=(math.pi * 0.5, 0, 0), bevel=runner_r * 0.18)
+        register_part(fbar, mat_wood, parts, smooth=True)
+
+        # Braided hemp pull-rope loop attached to front crossbar tips
+        rope_r = max(0.005, runner_r * 0.38)
+        pull_pts = [
+            (front_x, -runner_y * 0.85, front_z),
+            (front_x + L * 0.07, -runner_y * 0.50, front_z * 0.82),
+            (front_x + L * 0.11, 0.0, front_z * 0.72),
+            (front_x + L * 0.07, runner_y * 0.50, front_z * 0.82),
+            (front_x, runner_y * 0.85, front_z),
+        ]
+        pull_rope = create_tube('SledPullRope', pull_pts, rope_r, sides=8)
+        register_part(pull_rope, mat_rope, parts, smooth=True)
+
+        if rot_90:
+            rotate_parts_euler(parts, (0.0, 0.0, math.pi * 0.5))
+        return parts, [round(L * 0.42 if not rot_90 else 0.0, 4), round(front_z, 4), 0.0]
+
     mat_bark = pick_spec_material(spec, ('body', 'log', 'timber', 'hull'), 'bark')
     mat_beam = pick_spec_material(spec, ('frame', 'beam', 'crossbeam', 'deck'), 'wood')
     mat_rope = pick_spec_material(spec, ('binding', 'lashing', 'rope', 'cord'), 'cord')
@@ -1051,50 +1695,290 @@ def build_raft(spec, dims):
 
 
 def build_clothing(spec, dims):
-    """Draped standing hooded cloak with organic cloth pleats, hood cowl, leather yoke trim, and tie-cord."""
+    """Differentiated wearables: stitched shoulder pouch/satchel, wide-brim woven hat, hide moccasins, or hooded cloak."""
     W, H, D = dims
     parts = []
-    label = (spec.get('label') or '').lower()
+    sub = match_subkind(spec, [
+        ('pouch', ('pouch', 'satchel', 'bag', 'pack', 'knapsack', 'purse')),
+        ('hat', ('hat', 'sunhat', 'cap', 'sombrero', 'helm')),
+        ('moccasin', ('moccasin', 'moccasins', 'boot', 'boots', 'shoe', 'shoes', 'sandal')),
+        ('cloak', ('cloak', 'tunic', 'cape', 'robe', 'mantle', 'clothing')),
+    ], 'cloak')
     mat_cloth = pick_spec_material(spec, ('body', 'fabric', 'cloth', 'cloak'), 'cloth')
-    mat_trim = pick_spec_material(spec, ('trim', 'yoke', 'lining', 'leather'), 'leather')
-    mat_cord = pick_spec_material(spec, ('cord', 'binding', 'tie', 'clasp'), 'cord')
+    mat_trim = pick_spec_material(spec, ('trim', 'yoke', 'lining', 'leather', 'body'), 'leather')
+    mat_cord = pick_spec_material(spec, ('cord', 'binding', 'tie', 'clasp', 'strap'), 'cord')
 
-    if any(k in label for k in ('pouch', 'satchel', 'bag')):
-        # Stitched hide pouch with gathered drawstring neck
-        rx, ry = W * 0.44, D * 0.38
+    if sub == 'pouch':
+        # Stitched leather/cloth shoulder satchel with gusseted body, fold-over front flap, horn toggle clasp, and arched strap
+        mat_bag = pick_spec_material(spec, ('body', 'leather', 'cloth', 'bag', 'pouch'), 'leather')
+        mat_strap = pick_spec_material(spec, ('strap', 'trim', 'binding', 'leather'), 'hardwood' if mat_bag == 'cloth' else 'leather')
+        mat_clasp = pick_spec_material(spec, ('clasp', 'toggle', 'buckle', 'bone', 'bronze'), 'bone')
+        mat_ring = pick_spec_material(spec, ('ring', 'metal', 'brass', 'bronze'), 'bronze' if spec_has_metal(spec) else 'bone')
+
+        bag_w = W * 0.90
+        bag_d = D * 0.80
+        bag_h = H * 0.62
+        strap_r = max(0.005, min(W, D) * 0.048)
+
+        # Rounded gusseted bag body standing cleanly on Z=0
+        body = create_box('SatchelBody', (bag_w, bag_d, bag_h),
+                          loc=(0.0, 0.0, bag_h * 0.5), bevel=min(bag_d * 0.34, bag_w * 0.14), segments=3)
+        register_part(body, mat_bag, parts, smooth=True)
+
+        # Stitched side welt piping wrapping around left, bottom, and right perimeter
+        welt_r = max(0.0035, bag_d * 0.045)
+        for wy_sgn in (-1, 1):
+            w_pts = [
+                (-bag_w * 0.48, wy_sgn * bag_d * 0.36, bag_h * 0.86),
+                (-bag_w * 0.49, wy_sgn * bag_d * 0.36, bag_h * 0.10),
+                (-bag_w * 0.38, wy_sgn * bag_d * 0.36, welt_r * 1.1),
+                (bag_w * 0.38, wy_sgn * bag_d * 0.36, welt_r * 1.1),
+                (bag_w * 0.49, wy_sgn * bag_d * 0.36, bag_h * 0.10),
+                (bag_w * 0.48, wy_sgn * bag_d * 0.36, bag_h * 0.86),
+            ]
+            welt = create_tube(f'SatchelWelt_{wy_sgn}', w_pts, welt_r, sides=6)
+            register_part(welt, mat_cord, parts, smooth=True)
+
+        # Sculpted curved fold-over front flap draping over top and down -Y face
+        flap_t = max(0.007, bag_d * 0.12)
+        flap_w = bag_w * 0.96
         bm = bmesh.new()
-        segs, rings = 28, 16
-        ring_verts = []
-        for r_i in range(rings):
-            u = r_i / (rings - 1)
-            z = u * H
-            # Rounded belly pinching to gathered neck at u=0.78, flaring slightly at ruffle top
-            if u < 0.78:
-                rad = math.sin((u / 0.78) * math.pi * 0.78 + 0.18) * 1.0
-                rad = max(0.35, rad)
+        u_n, v_n = 11, 9
+        o_g, i_g = [], []
+        for ui in range(u_n):
+            u = ui / (u_n - 1)  # 0=back hinge, 0.32=top crest, 1.0=bottom front edge
+            if u < 0.35:
+                t = u / 0.35
+                ang = t * math.pi * 0.5
+                fy = bag_d * 0.34 - (bag_d * 0.86) * math.sin(ang)
+                fz = bag_h * 0.88 + bag_h * 0.14 * math.sin(ang * 1.6)
             else:
-                rad = 0.48 + (u - 0.78) * 0.75
-            pleat_amp = 0.08 * max(0.0, (u - 0.45) / 0.55)
-            ring = []
-            for s in range(segs):
-                a = 2.0 * math.pi * s / segs
-                p = 1.0 + pleat_amp * math.sin(a * 7.0)
-                ring.append(bm.verts.new((rx * rad * p * math.cos(a), ry * rad * p * math.sin(a), z)))
-            ring_verts.append(ring)
-        for r_i in range(rings - 1):
-            for s in range(segs):
-                sn = (s + 1) % segs
-                bm.faces.new((ring_verts[r_i][s], ring_verts[r_i + 1][s], ring_verts[r_i + 1][sn], ring_verts[r_i][sn]))
-        # Cap bottom
-        c_bot = bm.verts.new((0, 0, 0))
-        for s in range(segs):
-            sn = (s + 1) % segs
-            bm.faces.new((c_bot, ring_verts[0][sn], ring_verts[0][s]))
-        pouch = make_mesh_from_bm('PouchBody', bm)
-        register_part(pouch, mat_trim, parts, smooth=True)
-        tie = create_torus('PouchDrawstring', rx * 0.52, min(W, D) * 0.03, maj_segs=24, min_segs=8, loc=(0, 0, H * 0.78))
-        register_part(tie, mat_cord, parts, smooth=True)
+                t = (u - 0.35) / 0.65
+                fy = -bag_d * 0.52 - flap_t * 0.45 * math.sin(t * math.pi * 0.7)
+                fz = bag_h * 0.94 - t * (bag_h * 0.56)
+            # Tapered rounded shield bottom on flap tip
+            tip_taper = 1.0 - 0.24 * (max(0.0, (u - 0.65) / 0.35) ** 1.6)
+            o_r, i_r = [], []
+            for vi in range(v_n):
+                vf = (vi / (v_n - 1)) * 2.0 - 1.0
+                fx = vf * (flap_w * 0.5) * tip_taper
+                # Slight convex drape across width
+                drape_y = -abs(vf) * bag_d * 0.04
+                o_r.append(bm.verts.new((fx, fy - flap_t * 0.5 + drape_y, fz + flap_t * 0.5 * (1.0 - u))))
+                i_r.append(bm.verts.new((fx, fy + flap_t * 0.5 + drape_y, fz - flap_t * 0.5 * (1.0 - u))))
+            o_g.append(o_r)
+            i_g.append(i_r)
+        for ui in range(u_n - 1):
+            for vi in range(v_n - 1):
+                bm.faces.new((o_g[ui][vi], o_g[ui][vi + 1], o_g[ui + 1][vi + 1], o_g[ui + 1][vi]))
+                bm.faces.new((i_g[ui][vi], i_g[ui + 1][vi], i_g[ui + 1][vi + 1], i_g[ui][vi + 1]))
+        for ui in range(u_n - 1):
+            bm.faces.new((o_g[ui][0], o_g[ui + 1][0], i_g[ui + 1][0], i_g[ui][0]))
+            bm.faces.new((o_g[ui][-1], i_g[ui][-1], i_g[ui + 1][-1], o_g[ui + 1][-1]))
+        for vi in range(v_n - 1):
+            bm.faces.new((o_g[0][vi], i_g[0][vi], i_g[0][vi + 1], o_g[0][vi + 1]))
+            bm.faces.new((o_g[-1][vi], o_g[-1][vi + 1], i_g[-1][vi + 1], i_g[-1][vi]))
+        flap = make_mesh_from_bm('SatchelFlap', bm)
+        register_part(flap, mat_bag, parts, smooth=True)
+
+        # Carved horn/bone toggle bar + braided cord clasp loop centered on -Y front
+        clasp_y = -bag_d * 0.56 - flap_t * 0.5
+        clasp_z = bag_h * 0.34
+        toggle = create_cylinder('SatchelToggle', strap_r * 0.85, strap_r * 0.72, bag_w * 0.22, segs=12,
+                                 loc=(0.0, clasp_y - strap_r * 0.6, clasp_z), rot=(0, math.pi * 0.5, 0), bevel=strap_r * 0.25)
+        register_part(toggle, mat_clasp, parts, smooth=True)
+        cloop = create_torus('ToggleLoop', strap_r * 1.85, strap_r * 0.38, maj_segs=16, min_segs=6,
+                             loc=(0.0, clasp_y - strap_r * 0.2, clasp_z + strap_r * 1.1), rot=(math.pi * 0.5, 0, 0),
+                             scale=(0.65, 1.0, 1.35))
+        register_part(cloop, mat_cord, parts, smooth=True)
+
+        # Twin bronze/iron side D-rings & leather anchor tabs at +/-X upper sides
+        ring_r = max(0.008, bag_d * 0.14)
+        for sgn in (-1, 1):
+            tab = create_box(f'StrapTab_{sgn}', (flap_t * 1.2, bag_d * 0.26, bag_h * 0.16),
+                             loc=(sgn * (bag_w * 0.49), 0.0, bag_h * 0.80), bevel=flap_t * 0.2)
+            register_part(tab, mat_strap, parts, smooth=True)
+            dring = create_torus(f'SideRing_{sgn}', ring_r, ring_r * 0.26, maj_segs=18, min_segs=7,
+                                 loc=(sgn * (bag_w * 0.51), 0.0, bag_h * 0.88), rot=(0, math.pi * 0.5, 0))
+            register_part(dring, mat_ring, parts, smooth=True)
+
+        # Arched flat leather shoulder strap rising cleanly between the two D-rings
+        strap_pts = []
+        strap_span = bag_w * 0.51
+        strap_arch_h = H - bag_h * 0.88 - strap_r
+        for k in range(21):
+            a = math.pi * k / 20.0
+            sx = strap_span * math.cos(a)
+            sz = bag_h * 0.88 + strap_arch_h * math.sin(a)
+            strap_pts.append((sx, 0.0, sz))
+        strap = create_tube('ShoulderStrap', strap_pts, strap_r * 1.35, sides=8, oval_ratio=0.36)
+        register_part(strap, mat_strap, parts, smooth=True)
+
+        return parts, [0.0, round(H * 0.94, 4), 0.0]
+
+    if sub == 'hat':
+        # Woven wide-brim conical/domed straw or reed hat with braided coil texture and leather hatband
+        mat_straw = pick_spec_material(spec, ('body', 'straw', 'reed', 'grass', 'hat', 'woven'), 'reed')
+        mat_band = pick_spec_material(spec, ('band', 'trim', 'leather', 'ribbon', 'cloth'), 'leather')
+
+        r_brim = min(W, D) * 0.50
+        r_crown = r_brim * 0.50
+        brim_h = H * 0.30
+        wall = max(0.006, r_brim * 0.045)
+
+        # Double-walled revolved hat shell (wide gentle brim sweeping up into conical-domed crown)
+        outer = [
+            (r_brim, wall * 0.6),
+            (r_brim * 0.97, brim_h * 0.14),
+            (r_brim * 0.82, brim_h * 0.42),
+            (r_brim * 0.64, brim_h * 0.72),
+            (r_crown * 1.05, brim_h * 0.96),
+            (r_crown * 0.96, H * 0.52),
+            (r_crown * 0.78, H * 0.76),
+            (r_crown * 0.46, H * 0.93),
+            (r_crown * 0.18, H * 0.99),
+            (0.0, H),
+        ]
+        inner = [
+            (0.0, H - wall * 1.2),
+            (r_crown * 0.42, H * 0.89),
+            (r_crown * 0.74, H * 0.72),
+            (r_crown * 0.90, H * 0.48),
+            (r_crown * 0.98, brim_h * 0.84),
+            (r_brim * 0.66, brim_h * 0.58),
+            (r_brim * 0.84, brim_h * 0.28),
+            (r_brim * 0.98, 0.0),
+            (r_brim, wall * 0.6),
+        ]
+        hat_shell = create_lathe_z('WovenHatShell', outer + inner, segs=36, closed_loop=False)
+        register_part(hat_shell, mat_straw, parts, smooth=True)
+
+        # Concentric braided reed coil ridges along brim & crown for tactile woven relief
+        coil_r = max(0.0035, wall * 0.52)
+        coil_levels = [
+            (r_brim * 0.99, wall * 0.65),
+            (r_brim * 0.84, brim_h * 0.40),
+            (r_brim * 0.68, brim_h * 0.67),
+            (r_crown * 0.95, H * 0.52),
+            (r_crown * 0.84, H * 0.68),
+            (r_crown * 0.64, H * 0.84),
+            (r_crown * 0.36, H * 0.95),
+        ]
+        for ci, (cr, cz) in enumerate(coil_levels):
+            coil = create_torus(f'HatCoil_{ci}', cr, coil_r * (1.25 if ci == 0 else 0.82),
+                                maj_segs=32, min_segs=6, loc=(0.0, 0.0, cz))
+            register_part(coil, mat_straw, parts, smooth=True)
+
+        # Contrasting leather hatband + side knot at crown base
+        band_z = brim_h * 1.06
+        band_h = H * 0.12
+        band_r = r_crown * 1.04
+        band = create_cylinder('HatBand', band_r * 1.04, band_r * 0.98, band_h, segs=32,
+                               loc=(0.0, 0.0, band_z + band_h * 0.42), cap=False)
+        # Thicken band cleanly with torus rims
+        register_part(band, mat_band, parts, smooth=True)
+        band_ring = create_torus('HatBandRoll', band_r * 1.01, band_h * 0.44, maj_segs=32, min_segs=8,
+                                 loc=(0.0, 0.0, band_z + band_h * 0.42), scale=(1.0, 1.0, 1.35))
+        register_part(band_ring, mat_band, parts, smooth=True)
+        knot = create_sphere('HatBandKnot', band_h * 0.48, segs=10, rings=8,
+                             loc=(band_r * 1.05, -band_r * 0.20, band_z + band_h * 0.42))
+        register_part(knot, mat_band, parts, smooth=True)
+
         return parts, [0.0, round(H * 0.78, 4), 0.0]
+
+    if sub == 'moccasin':
+        # Pair of stitched hide moccasins / boots with curved toe vamp, apron stitching, folded ankle cuff, and rawhide laces
+        mat_hide = pick_spec_material(spec, ('body', 'leather', 'hide', 'upper'), 'leather')
+        mat_sole = pick_spec_material(spec, ('sole', 'bottom', 'trim'), 'hardwood' if mat_hide == 'cloth' else 'bark')
+        mat_lace = pick_spec_material(spec, ('lace', 'cord', 'stitch', 'binding'), 'sinew')
+
+        # Decide pair vs single from W/D ratio
+        is_pair = W >= D * 0.62
+        offsets = [-W * 0.26, W * 0.26] if is_pair else [0.0]
+        foot_w = (W * 0.42) if is_pair else (W * 0.90)
+        foot_l = D * 0.94
+        cuff_h = H * 0.96
+
+        for idx_f, fx in enumerate(offsets):
+            # Foot points toward -Y (front camera view), heel at +Y
+            sole_t = max(0.008, H * 0.12)
+            # Sculpted foot-shaped sole + lower vamp via layered profile
+            bm = bmesh.new()
+            segs = 22
+            rings = 9
+            ring_vs = []
+            for ri in range(rings):
+                u = ri / (rings - 1)  # 0=ground sole, 0.55=vamp top, 1.0=ankle collar
+                z = u * (cuff_h * 0.56)
+                ring = []
+                for si in range(segs):
+                    a = 2.0 * math.pi * si / segs
+                    ca, sa = math.cos(a), math.sin(a)
+                    # Wider forefoot (-Y, sa < 0), narrower heel (+Y, sa > 0)
+                    w_mod = 1.0 + 0.14 * max(0.0, -sa) - 0.16 * max(0.0, sa)
+                    # Upper vamp pulls back from toe (-Y) smoothly toward ankle opening
+                    toe_pull = 0.0
+                    if u > 0.35 and sa < 0.0:
+                        toe_pull = ((u - 0.35) / 0.65) * foot_l * 0.36 * (-sa)
+                    rx = (foot_w * 0.5) * w_mod * (1.0 - 0.14 * (u ** 1.4))
+                    ry = (foot_l * 0.5) * (1.0 - 0.08 * u)
+                    px = fx + rx * ca
+                    py = ry * sa + toe_pull
+                    ring.append(bm.verts.new((px, py, z)))
+                ring_vs.append(ring)
+            for ri in range(rings - 1):
+                for si in range(segs):
+                    sn = (si + 1) % segs
+                    bm.faces.new((ring_vs[ri][si], ring_vs[ri + 1][si], ring_vs[ri + 1][sn], ring_vs[ri][sn]))
+            # Cap bottom sole
+            c_bot = bm.verts.new((fx, 0.0, 0.0))
+            for si in range(segs):
+                sn = (si + 1) % segs
+                bm.faces.new((c_bot, ring_vs[0][sn], ring_vs[0][si]))
+            # Close instep tongue smoothly inside top ring
+            c_top = bm.verts.new((fx, foot_l * 0.16, cuff_h * 0.44))
+            for si in range(segs):
+                sn = (si + 1) % segs
+                bm.faces.new((ring_vs[-1][si], c_top, ring_vs[-1][sn]))
+            shoe = make_mesh_from_bm(f'MoccasinBody_{idx_f}', bm)
+            register_part(shoe, mat_hide, parts, smooth=True)
+
+            # Raised stitched U-shaped toe apron piping seam
+            apron_pts = []
+            for k in range(15):
+                a = -math.pi * 0.92 + (k / 14.0) * math.pi * 0.84
+                ax = fx + (foot_w * 0.34) * math.cos(a)
+                ay = -foot_l * 0.06 + (foot_l * 0.34) * math.sin(a)
+                az = cuff_h * (0.44 + 0.08 * math.sin(k / 14.0 * math.pi))
+                apron_pts.append((ax, ay, az))
+            apron = create_tube(f'MoccasinApron_{idx_f}', apron_pts, max(0.0035, foot_w * 0.045), sides=6)
+            register_part(apron, mat_lace, parts, smooth=True)
+
+            # Wrapped hollow ankle cuff rising from instep to cuff_h
+            ank_r = foot_w * 0.40
+            ank_y = foot_l * 0.18
+            cuff_prof = [
+                (ank_r * 0.96, cuff_h * 0.44),
+                (ank_r * 1.02, cuff_h * 0.72),
+                (ank_r * 1.12, cuff_h * 0.94),
+                (ank_r * 1.06, cuff_h),
+                (ank_r * 0.86, cuff_h * 0.98),
+                (ank_r * 0.80, cuff_h * 0.50),
+            ]
+            cuff = create_lathe_z(f'MoccasinCuff_{idx_f}', cuff_prof, segs=22, closed_loop=True)
+            cuff.location = Vector((fx, ank_y, 0.0))
+            register_part(cuff, mat_hide, parts, smooth=True)
+
+            # Rawhide ankle tie lace + knotted front bow
+            lace_r = max(0.003, foot_w * 0.036)
+            lace = create_torus(f'MoccasinLace_{idx_f}', ank_r * 1.05, lace_r, maj_segs=22, min_segs=6,
+                                loc=(fx, ank_y, cuff_h * 0.72))
+            register_part(lace, mat_lace, parts, smooth=True)
+            knot = create_sphere(f'LaceKnot_{idx_f}', lace_r * 1.8, segs=10, rings=8,
+                                 loc=(fx, ank_y - ank_r * 1.08, cuff_h * 0.72))
+            register_part(knot, mat_lace, parts, smooth=True)
+
+        return parts, [0.0, round(H * 0.72, 4), 0.0]
 
     # Draped Hooded Cloak standing cleanly on its hem (Z = 0 .. H)
     cloak_h = H * 0.77  # Shoulder top at 77% height, hood rises to 100%
@@ -1231,41 +2115,46 @@ def build_clothing(spec, dims):
 
 
 def build_wheel(spec, dims):
-    """8-spoke wooden cart wheel standing upright with felloe rim, iron tire band + rivets, and bored hub."""
+    """8-spoke wooden cart wheel standing upright with felloe rim, bored hub, and optional iron tire/bands/rivets when spec includes metal."""
     W, H, D = dims
     parts = []
+    has_metal = spec_has_metal(spec)
     mat_wood = pick_spec_material(spec, ('body', 'spokes', 'felloe', 'hub', 'wood'), 'hardwood')
-    mat_iron = pick_spec_material(spec, ('rim', 'tire', 'band', 'metal', 'iron'), 'iron')
+    mat_wood_trim = pick_spec_material(spec, ('trim', 'rim', 'felloe', 'binding', 'wood'), 'wood' if mat_wood == 'hardwood' else 'hardwood')
+    mat_iron = pick_spec_material(spec, ('rim', 'tire', 'band', 'metal', 'iron'), 'iron') if has_metal else mat_wood_trim
 
     # Wheel stands upright in X-Z plane, axle along Y, bottom tangent at Z=0
     outer_r = min(W, H) * 0.5
-    tire_t = max(0.008, outer_r * 0.042)
-    felloe_w = max(0.025, outer_r * 0.125)
+    tire_t = max(0.008, outer_r * 0.042) if has_metal else 0.0
+    felloe_w = max(0.025, outer_r * (0.125 if has_metal else 0.165))
     rim_depth = min(D * 0.58, max(0.035, outer_r * 0.15))
     hub_len = min(D, max(rim_depth * 1.65, outer_r * 0.34))
     hub_r = outer_r * 0.21
     bore_r = hub_r * 0.42
     cz = outer_r
 
-    # 1. Forged iron outer tire band (revolved around Z then rotated 90 deg around X -> axle along Y)
-    tire_prof = [
-        (outer_r - tire_t, -rim_depth * 0.5),
-        (outer_r, -rim_depth * 0.46),
-        (outer_r, rim_depth * 0.46),
-        (outer_r - tire_t, rim_depth * 0.5),
-    ]
-    tire = create_lathe_z('IronTire', tire_prof, segs=40, closed_loop=True)
-    tire.rotation_euler = Euler((math.pi * 0.5, 0, 0), 'XYZ')
-    tire.location = Vector((0, 0, cz))
-    register_part(tire, mat_iron, parts, smooth=True)
+    # 1. Forged iron outer tire band ONLY when spec materials include metal
+    if has_metal:
+        tire_prof = [
+            (outer_r - tire_t, -rim_depth * 0.5),
+            (outer_r, -rim_depth * 0.46),
+            (outer_r, rim_depth * 0.46),
+            (outer_r - tire_t, rim_depth * 0.5),
+        ]
+        tire = create_lathe_z('IronTire', tire_prof, segs=40, closed_loop=True)
+        tire.rotation_euler = Euler((math.pi * 0.5, 0, 0), 'XYZ')
+        tire.location = Vector((0, 0, cz))
+        register_part(tire, mat_iron, parts, smooth=True)
 
-    # 2. Wooden felloe rim inside iron tire
+    # 2. Wooden felloe rim (extends cleanly to outer_r for wood-only wheels)
     r_in = outer_r - tire_t - felloe_w
-    r_out = outer_r - tire_t + 0.002
+    r_out = outer_r - tire_t + (0.002 if has_metal else 0.0)
     felloe_prof = [
         (r_in, -rim_depth * 0.46),
-        (r_out, -rim_depth * 0.48),
-        (r_out, rim_depth * 0.48),
+        (r_out - (0.0 if has_metal else felloe_w * 0.06), -rim_depth * 0.48),
+        (r_out, -rim_depth * 0.40 if not has_metal else -rim_depth * 0.48),
+        (r_out, rim_depth * 0.40 if not has_metal else rim_depth * 0.48),
+        (r_out - (0.0 if has_metal else felloe_w * 0.06), rim_depth * 0.48),
         (r_in, rim_depth * 0.46),
         (r_in - felloe_w * 0.06, rim_depth * 0.36),
         (r_in - felloe_w * 0.06, -rim_depth * 0.36),
@@ -1291,11 +2180,17 @@ def build_wheel(spec, dims):
     hub.location = Vector((0, 0, cz))
     register_part(hub, mat_wood, parts, smooth=True)
 
-    # Twin iron reinforcing bands on the hub ends
-    for sgn in (-1, 1):
-        band = create_torus(f'HubBand_{sgn}', hub_r * 0.82, tire_t * 0.85, maj_segs=24, min_segs=8,
-                            loc=(0, sgn * hub_len * 0.37, cz), rot=(math.pi * 0.5, 0, 0))
-        register_part(band, mat_iron, parts, smooth=True)
+    # Twin reinforcing bands on the hub ends (iron only if metal; carved wooden collar rings if wood-only)
+    if has_metal:
+        for sgn in (-1, 1):
+            band = create_torus(f'HubBand_{sgn}', hub_r * 0.82, tire_t * 0.85, maj_segs=24, min_segs=8,
+                                loc=(0, sgn * hub_len * 0.37, cz), rot=(math.pi * 0.5, 0, 0))
+            register_part(band, mat_iron, parts, smooth=True)
+    else:
+        for sgn in (-1, 1):
+            collar = create_torus(f'HubWoodCollar_{sgn}', hub_r * 0.84, max(0.006, outer_r * 0.028), maj_segs=24, min_segs=8,
+                                  loc=(0, sgn * hub_len * 0.36, cz), rot=(math.pi * 0.5, 0, 0))
+            register_part(collar, mat_wood_trim, parts, smooth=True)
 
     # 4. 8 tapered wooden spokes mortised cleanly from hub into felloe
     n_spokes = 8
@@ -1308,66 +2203,386 @@ def build_wheel(spec, dims):
         spoke = create_stick_between(f'Spoke_{i}', p0, p1, spoke_r0, spoke_r1, segs=12)
         register_part(spoke, mat_wood, parts, smooth=True)
 
-    # 5. 16 iron rivet heads around outer tire perimeter
-    rivet_r = tire_t * 0.65
-    for i in range(16):
-        ang = 2.0 * math.pi * i / 16
-        rx = math.cos(ang) * (outer_r + rivet_r * 0.18)
-        rz = cz + math.sin(ang) * (outer_r + rivet_r * 0.18)
-        riv = create_sphere(f'TireRivet_{i}', rivet_r, segs=8, rings=6, loc=(rx, 0.0, rz))
-        register_part(riv, mat_iron, parts, smooth=True)
+    # 5. 16 iron rivet heads ONLY when spec includes metal (for wood-only wheels, add subtle wooden felloe dowel joints!)
+    if has_metal:
+        rivet_r = tire_t * 0.65
+        for i in range(16):
+            ang = 2.0 * math.pi * i / 16
+            rx = math.cos(ang) * (outer_r + rivet_r * 0.18)
+            rz = cz + math.sin(ang) * (outer_r + rivet_r * 0.18)
+            riv = create_sphere(f'TireRivet_{i}', rivet_r, segs=8, rings=6, loc=(rx, 0.0, rz))
+            register_part(riv, mat_iron, parts, smooth=True)
+    else:
+        peg_r = max(0.005, felloe_w * 0.12)
+        for i in range(4):
+            ang = 2.0 * math.pi * i / 4
+            px = math.cos(ang) * (r_in + felloe_w * 0.50)
+            pz = cz + math.sin(ang) * (r_in + felloe_w * 0.50)
+            peg = create_cylinder(f'FelloePeg_{i}', peg_r, peg_r, rim_depth * 1.02, segs=8,
+                                  loc=(px, 0.0, pz), rot=(math.pi * 0.5, 0, 0))
+            register_part(peg, 'endgrain', parts, smooth=True)
 
     grip = [0.0, round(cz, 4), 0.0]
     return parts, grip
 
 
 def build_tool(spec, dims):
-    """Handcrafted flint/stone/metal hafted axe (or knife/hammer) with curved wood haft and X-lashing."""
+    """Differentiated tools: knife/dagger, hammer/mallet, bone needle/fishhook/awl, frame saw, or hafted axe/adze."""
     W, H, D = dims
     parts = []
-    label = (spec.get('label') or '').lower()
-    mat_haft = pick_spec_material(spec, ('handle', 'haft', 'shaft', 'wood'), 'hardwood')
-    mat_head = pick_spec_material(spec, ('head', 'blade', 'edge', 'flint', 'stone'), 'flint')
-    mat_lash = pick_spec_material(spec, ('binding', 'lashing', 'wrap', 'cord', 'leather'), 'leather')
+    sub = match_subkind(spec, [
+        ('axe', ('axe', 'hatchet', 'tomahawk')),
+        ('adze', ('adze', 'hoe', 'mattock')),
+        ('knife', ('knife', 'dagger', 'dirk', 'shiv', 'chisel')),
+        ('hammer', ('hammer', 'mallet', 'maul', 'sledge', 'club')),
+        ('hook', ('fishhook', 'fish_hook', 'hook')),
+        ('needle', ('needle', 'bodkin')),
+        ('awl', ('awl', 'punch', 'pricker')),
+        ('saw', ('saw', 'bowsaw', 'handsaw')),
+    ], 'axe')
+    mat_haft = pick_spec_material(spec, ('handle', 'haft', 'shaft', 'wood', 'frame'), 'hardwood')
+    mat_head = pick_spec_material(spec, ('head', 'blade', 'edge', 'flint', 'stone', 'iron', 'bone'), 'flint')
+    mat_lash = pick_spec_material(spec, ('binding', 'lashing', 'wrap', 'cord', 'leather', 'grip'), 'leather')
 
-    is_knife = any(k in label for k in ('knife', 'dagger', 'chisel', 'awl', 'blade'))
+    if sub == 'knife':
+        # Wrapped hilt + distinct beveled guard + double-beveled tapered blade
+        horizontal = W > H * 1.4
+        total_l = W if horizontal else H
+        b_span = H if horizontal else W
+        h_r = max(0.008, min(total_l * 0.052, b_span * 0.32))
 
-    if is_knife:
-        total_h = max(H, W)
-        h_r = max(0.010, total_h * 0.048)
-        handle = create_cylinder('KnifeHandle', h_r * 0.92, h_r * 1.04, total_h * 0.44, segs=14,
-                                 loc=(0, 0, total_h * 0.22), bevel=h_r * 0.25)
-        handle.scale = Vector((1.18, 0.72, 1.0))
+        # Ergonomic oval hilt + pommel cap (Z = 0 .. 0.39*L)
+        handle = create_cylinder('KnifeHilt', h_r * 0.90, h_r * 1.04, total_l * 0.36, segs=16,
+                                 loc=(0, 0, total_l * 0.21), bevel=h_r * 0.22)
+        handle.scale = Vector((1.22, 0.76, 1.0))
         register_part(handle, mat_haft, parts, smooth=True)
-        bolster = create_cylinder('Bolster', h_r * 1.12, h_r * 1.05, total_h * 0.045, segs=14,
-                                  loc=(0, 0, total_h * 0.45))
-        bolster.scale = Vector((1.18, 0.74, 1.0))
-        register_part(bolster, mat_lash, parts, smooth=True)
-        # Tapered double-bevel blade
-        b_len = total_h * 0.52
-        b_w = h_r * 1.55
-        b_t = h_r * 0.26
-        z0 = total_h * 0.47
+        pommel = create_sphere('KnifePommel', h_r * 1.12, segs=14, rings=10,
+                               loc=(0, 0, total_l * 0.032), scale=(1.22, 0.78, 0.65))
+        register_part(pommel, mat_lash, parts, smooth=True)
+        # Spiral leather grip wraps along hilt
+        for k in range(6):
+            zk = total_l * (0.09 + k * 0.046)
+            wrap = create_torus(f'HiltWrap_{k}', h_r * 1.02, h_r * 0.16, maj_segs=18, min_segs=6,
+                                loc=(0, 0, zk), scale=(1.22, 0.78, 1.0))
+            register_part(wrap, mat_lash, parts, smooth=True)
+
+        # Distinct beveled cross-guard / bolster collar at Z = 0.40*L
+        guard_w = max(h_r * 3.8, b_span * 0.92)
+        guard_mat = ('bronze' if (spec_has_metal(spec) and mat_head not in ('flint', 'stone')) else mat_lash)
+        guard = create_box('KnifeGuard', (guard_w, h_r * 1.65, total_l * 0.042),
+                           loc=(0, 0, total_l * 0.405), bevel=h_r * 0.26)
+        register_part(guard, guard_mat, parts, smooth=True)
+
+        # Double-beveled diamond-section tapered blade (Z = 0.42..1.0*L)
+        z0 = total_l * 0.42
+        b_len = total_l * 0.58
+        b_half_w = min(guard_w * 0.38, h_r * 1.65)
+        b_t = h_r * 0.34
         bm = bmesh.new()
-        v_tip = bm.verts.new((b_w * 0.2, 0, z0 + b_len))
-        v_s1 = bm.verts.new((-b_w * 0.45, b_t, z0))
-        v_s2 = bm.verts.new((-b_w * 0.45, -b_t, z0))
-        v_e1 = bm.verts.new((b_w * 0.72, 0, z0 + b_len * 0.08))
-        v_m1 = bm.verts.new((-b_w * 0.35, b_t * 0.7, z0 + b_len * 0.65))
-        v_m2 = bm.verts.new((-b_w * 0.35, -b_t * 0.7, z0 + b_len * 0.65))
-        v_e2 = bm.verts.new((b_w * 0.62, 0, z0 + b_len * 0.62))
-        bm.faces.new((v_s1, v_e1, v_e2, v_m1))
-        bm.faces.new((v_s2, v_m2, v_e2, v_e1))
-        bm.faces.new((v_s1, v_m1, v_m2, v_s2))
-        bm.faces.new((v_m1, v_e2, v_tip))
-        bm.faces.new((v_m2, v_tip, v_e2))
-        bm.faces.new((v_m1, v_tip, v_m2))
-        bm.faces.new((v_s1, v_s2, v_e1))
+        sections = [
+            (0.00, b_half_w * 0.96, b_t * 1.00),
+            (0.28, b_half_w * 1.02, b_t * 0.92),
+            (0.62, b_half_w * 0.80, b_t * 0.72),
+            (0.84, b_half_w * 0.42, b_t * 0.44),
+        ]
+        rings = []
+        for uf, rw, rt in sections:
+            z = z0 + uf * b_len
+            # Subtle knapped surface texture if flint/stone
+            knap = (0.08 * rw) if mat_head in ('flint', 'stone') else 0.0
+            ring = [
+                bm.verts.new((-rw, 0.0, z)),
+                bm.verts.new((0.0, rt + knap * math.sin(uf * 14.0), z)),
+                bm.verts.new((rw, 0.0, z)),
+                bm.verts.new((0.0, -rt - knap * math.cos(uf * 14.0), z)),
+            ]
+            rings.append(ring)
+        v_tip = bm.verts.new((0.0, 0.0, z0 + b_len))
+        for ri in range(len(rings) - 1):
+            ra, rb = rings[ri], rings[ri + 1]
+            for j in range(4):
+                jn = (j + 1) % 4
+                bm.faces.new((ra[j], rb[j], rb[jn], ra[jn]))
+        for j in range(4):
+            jn = (j + 1) % 4
+            bm.faces.new((rings[-1][j], v_tip, rings[-1][jn]))
+        bm.faces.new((rings[0][0], rings[0][3], rings[0][2], rings[0][1]))
         blade = make_mesh_from_bm('KnifeBlade', bm)
         register_part(blade, mat_head, parts, smooth=False)
-        return parts, [0.0, round(total_h * 0.22, 4), 0.0]
 
-    # Hafted Chopping Axe standing upright along Z (butt at Z=0, head near top Z=0.84*H)
+        if horizontal:
+            rotate_parts_euler(parts, (0.0, math.pi * 0.5, 0.0))
+            return parts, [round(-W * 0.25, 4), round(H * 0.5, 4), 0.0]
+        return parts, [0.0, round(H * 0.22, 4), 0.0]
+
+    if sub == 'hammer':
+        # Heavy cylindrical/chamfered mallet or hammer head wedged perpendicular on hardwood haft
+        mat_mallet = pick_spec_material(spec, ('head', 'mallet', 'hammer', 'stone', 'iron', 'wood'), 'hardwood')
+        is_metal = mat_mallet in ('iron', 'bronze', 'stone')
+        haft_h = H * 0.94
+        head_len = max(W * 0.94, H * 0.28)
+        head_r = min(D * 0.48, H * 0.145)
+        haft_r = max(0.012, min(head_r * 0.36, H * 0.036))
+
+        # Ergonomic tapered oval hardwood haft (Z = 0 .. 0.96*H)
+        n_pts = 14
+        h_pts, h_rads = [], []
+        for i in range(n_pts):
+            u = i / (n_pts - 1)
+            z = u * (H * 0.97)
+            h_pts.append((0.0, 0.0, z))
+            r = haft_r * (1.16 if u < 0.14 else (1.10 if u > 0.78 else 0.94 + 0.08 * math.sin(u * math.pi)))
+            h_rads.append(r)
+        haft = create_tube('MalletHaft', h_pts, h_rads, sides=14, oval_ratio=0.76)
+        register_part(haft, mat_haft, parts, smooth=True)
+
+        # Lower leather/cord grip wrap on handle
+        for k in range(5):
+            zk = H * (0.14 + k * 0.042)
+            gr = create_torus(f'MalletGrip_{k}', haft_r * 1.05, haft_r * 0.16, maj_segs=16, min_segs=6,
+                              loc=(0.0, 0.0, zk), scale=(1.0, 0.80, 1.0))
+            register_part(gr, mat_lash, parts, smooth=True)
+
+        # Heavy head mounted perpendicular along X at Z = H - head_r * 1.08
+        head_z = H - head_r * 1.12
+        if is_metal:
+            # Chamfered octagonal blacksmith hammer head with flat poll & tapered peen
+            h_prof = [
+                (0.0, -head_len * 0.50),
+                (head_r * 0.88, -head_len * 0.50),
+                (head_r * 0.96, -head_len * 0.42),
+                (head_r * 0.86, -head_len * 0.26),
+                (head_r * 1.00, 0.0),
+                (head_r * 0.86, head_len * 0.26),
+                (head_r * 0.92, head_len * 0.42),
+                (head_r * 0.65, head_len * 0.50),
+                (0.0, head_len * 0.50),
+            ]
+            head = create_lathe_z('HammerHead', h_prof, segs=8, closed_loop=False)
+            head.rotation_euler = Euler((0.0, math.pi * 0.5, 0.0), 'XYZ')
+            head.location = Vector((0.0, 0.0, head_z))
+            register_part(head, mat_mallet, parts, smooth=False)
+        else:
+            # Turned barrel-shaped hardwood carpenter's mallet head with iron/leather end bands
+            m_prof = [
+                (0.0, -head_len * 0.50),
+                (head_r * 0.82, -head_len * 0.50),
+                (head_r * 0.92, -head_len * 0.44),
+                (head_r * 1.00, -head_len * 0.14),
+                (head_r * 1.00, head_len * 0.14),
+                (head_r * 0.92, head_len * 0.44),
+                (head_r * 0.82, head_len * 0.50),
+                (0.0, head_len * 0.50),
+            ]
+            head = create_lathe_z('MalletHead', m_prof, segs=24, closed_loop=False)
+            head.rotation_euler = Euler((0.0, math.pi * 0.5, 0.0), 'XYZ')
+            head.location = Vector((0.0, 0.0, head_z))
+            register_part(head, mat_mallet, parts, smooth=True)
+            band_mat = 'iron' if spec_has_metal(spec) else mat_lash
+            for sgn in (-1, 1):
+                band = create_torus(f'MalletBand_{sgn}', head_r * 0.94, head_r * 0.08, maj_segs=24, min_segs=7,
+                                    loc=(sgn * head_len * 0.36, 0.0, head_z), rot=(0.0, math.pi * 0.5, 0.0))
+                register_part(band, band_mat, parts, smooth=True)
+
+        # Wedged tenon & wooden/iron locking wedge protruding cleanly at top of head
+        wedge = create_box('HaftWedge', (haft_r * 1.7, haft_r * 0.55, head_r * 0.28),
+                           loc=(0.0, 0.0, head_z + head_r * 0.98), bevel=haft_r * 0.12)
+        register_part(wedge, 'endgrain', parts, smooth=True)
+        collar = create_torus('SocketCollar', haft_r * 1.18, haft_r * 0.22, maj_segs=16, min_segs=6,
+                              loc=(0.0, 0.0, head_z - head_r * 1.04))
+        register_part(collar, mat_lash, parts, smooth=True)
+
+        return parts, [0.0, round(H * 0.30, 4), 0.0]
+
+    if sub == 'hook':
+        # Curved J-shaped bone/bronze/iron fishhook with top line eye, notched shank, smooth bend, and sharp barb
+        mat_hook = pick_spec_material(spec, ('body', 'hook', 'bone', 'bronze', 'iron'), 'bone')
+        mat_line = pick_spec_material(spec, ('line', 'cord', 'sinew', 'binding'), 'sinew')
+        shank_r = max(0.0025, min(W, H) * 0.068)
+        hook_pts = []
+        hook_rads = []
+        # Straight shank from top eye down to bend
+        for k in range(6):
+            u = k / 5.0
+            hook_pts.append((-W * 0.28, 0.0, H * (0.90 - u * 0.56)))
+            hook_rads.append(shank_r * (0.92 + 0.16 * u))
+        # Semicircular lower bend sweeping from -X around bottom (Z ~ shank_r) up to +X point
+        cx = W * 0.02
+        cz = H * 0.32
+        rx = W * 0.30
+        rz = H * 0.29
+        for k in range(1, 14):
+            a = math.pi + (k / 13.0) * math.pi * 1.12
+            hook_pts.append((cx + rx * math.cos(a), 0.0, cz + rz * math.sin(a)))
+            t = k / 13.0
+            hook_rads.append(shank_r * (1.06 - 0.78 * (t ** 1.8)))
+        hook_body = create_tube('FishHook', hook_pts, hook_rads, sides=10)
+        register_part(hook_body, mat_hook, parts, smooth=True)
+        # Sharp inner barb projecting back from near the point
+        p_tip = Vector(hook_pts[-3])
+        barb = create_tube('HookBarb', [
+            (p_tip.x, 0.0, p_tip.z),
+            (p_tip.x - W * 0.13, 0.0, p_tip.z - H * 0.10),
+        ], [shank_r * 0.62, shank_r * 0.15], sides=8)
+        register_part(barb, mat_hook, parts, smooth=True)
+        # Top line-tying eye ring + sinew snell knot
+        eye = create_torus('HookEye', shank_r * 1.65, shank_r * 0.58, maj_segs=16, min_segs=7,
+                           loc=(-W * 0.28, 0.0, H * 0.94), rot=(math.pi * 0.5, 0, 0))
+        register_part(eye, mat_hook, parts, smooth=True)
+        for k in range(3):
+            sn = create_torus(f'HookSnell_{k}', shank_r * 1.25, shank_r * 0.32, maj_segs=12, min_segs=6,
+                              loc=(-W * 0.28, 0.0, H * (0.86 - k * 0.045)))
+            register_part(sn, mat_line, parts, smooth=True)
+        return parts, [round(-W * 0.28, 4), round(H * 0.65, 4), 0.0]
+
+    if sub in ('needle', 'awl'):
+        # Carved bone/iron eyed sewing needle (with real pierced eye & threaded sinew loop) or handled awl
+        mat_body = pick_spec_material(spec, ('body', 'needle', 'shaft', 'bone', 'iron'), 'bone')
+        mat_thread = pick_spec_material(spec, ('thread', 'cord', 'sinew', 'linen', 'binding'), 'sinew')
+        horizontal = W > H * 1.4
+        L = W if horizontal else H
+        span = H if horizontal else W
+
+        if sub == 'awl':
+            # Bulbous wooden palm handle + tapered bone/iron piercing spike
+            r_h = max(0.010, min(L * 0.10, span * 0.42))
+            handle_prof = [
+                (0.0, 0.0),
+                (r_h * 0.62, L * 0.03),
+                (r_h * 1.00, L * 0.14),
+                (r_h * 0.96, L * 0.28),
+                (r_h * 0.62, L * 0.38),
+                (r_h * 0.36, L * 0.44),
+                (0.0, L * 0.44),
+            ]
+            hdl = create_lathe_z('AwlHandle', handle_prof, segs=20, closed_loop=False)
+            register_part(hdl, mat_haft, parts, smooth=True)
+            ferrule = create_cylinder('AwlFerrule', r_h * 0.44, r_h * 0.38, L * 0.07, segs=16, loc=(0, 0, L * 0.44))
+            register_part(ferrule, 'bronze' if spec_has_metal(spec) else mat_lash, parts, smooth=True)
+            spike = create_cylinder('AwlSpike', r_h * 0.24, r_h * 0.025, L * 0.56, segs=14, loc=(0, 0, L * 0.72))
+            register_part(spike, mat_body, parts, smooth=True)
+        else:
+            # Carved bone/metal sewing needle: tapered shaft + genuine split pierced eye + trailing thread loop
+            r_mid = max(0.003, min(L * 0.032, span * 0.18))
+            # Lower sharp tapered point & main shaft (Z = 0 .. 0.76*L)
+            shaft_pts = []
+            shaft_rads = []
+            for k in range(12):
+                u = k / 11.0
+                shaft_pts.append((0.0, 0.0, u * L * 0.76))
+                shaft_rads.append(r_mid * (0.14 + 0.88 * (u ** 0.58)))
+            shaft = create_tube('NeedleShaft', shaft_pts, shaft_rads, sides=12)
+            register_part(shaft, mat_body, parts, smooth=True)
+
+            # Pierced eye formed by two smooth symmetrical side cheeks leaving a true open eye slot!
+            eye_z0 = L * 0.75
+            eye_z1 = L * 0.97
+            eye_w = r_mid * 1.35
+            for sgn in (-1, 1):
+                c_pts = []
+                c_rads = []
+                for k in range(9):
+                    u = k / 8.0
+                    s = math.sin(u * math.pi)
+                    cx = sgn * (r_mid * 0.25 + eye_w * s)
+                    cz = eye_z0 + u * (eye_z1 - eye_z0)
+                    c_pts.append((cx, 0.0, cz))
+                    c_rads.append(r_mid * (0.68 - 0.18 * s))
+                cheek = create_tube(f'NeedleEyeCheek_{sgn}', c_pts, c_rads, sides=8, oval_ratio=0.72)
+                register_part(cheek, mat_body, parts, smooth=True)
+            cap = create_sphere('NeedleHeadCap', r_mid * 0.78, segs=12, rings=8, loc=(0.0, 0.0, eye_z1), scale=(1.15, 0.75, 1.0))
+            register_part(cap, mat_body, parts, smooth=True)
+
+            # Graceful loop of sinew/linen thread passing right through the open needle eye
+            th_r = max(0.0014, r_mid * 0.34)
+            eye_zc = (eye_z0 + eye_z1) * 0.5
+            th_pts = [
+                (0.0, -r_mid * 3.8, eye_zc - L * 0.18),
+                (0.0, -r_mid * 2.2, eye_zc - L * 0.05),
+                (0.0, -r_mid * 0.6, eye_zc),
+                (0.0, r_mid * 0.6, eye_zc),
+                (r_mid * 1.8, r_mid * 2.4, eye_zc - L * 0.06),
+                (r_mid * 3.2, r_mid * 1.6, eye_zc - L * 0.22),
+                (r_mid * 1.6, r_mid * 0.2, eye_zc - L * 0.36),
+            ]
+            thread = create_tube('NeedleThread', th_pts, th_r, sides=6)
+            register_part(thread, mat_thread, parts, smooth=True)
+
+        if horizontal:
+            rotate_parts_euler(parts, (0.0, math.pi * 0.5, 0.0))
+            return parts, [0.0, round(H * 0.5, 4), 0.0]
+        return parts, [0.0, round(H * 0.65, 4), 0.0]
+
+    if sub == 'saw':
+        # Classic wooden frame bow-saw with upright cheeks, stretcher, tensioned top cord + toggle stick, and serrated toothed blade
+        mat_blade = pick_spec_material(spec, ('blade', 'teeth', 'iron', 'metal', 'steel', 'flint'), 'iron' if spec_has_metal(spec) else 'flint')
+        mat_cord = pick_spec_material(spec, ('cord', 'rope', 'string', 'binding'), 'cord')
+
+        cheek_w = max(0.020, W * 0.055)
+        cheek_d = max(0.016, D * 0.72)
+        # Twin vertical wooden frame cheeks at x = +/- W*0.44
+        for sgn in (-1, 1):
+            cx = sgn * W * 0.44
+            cheek = create_box(f'SawCheek_{sgn}', (cheek_w, cheek_d, H * 0.94),
+                               loc=(cx, 0.0, H * 0.48), bevel=cheek_w * 0.16)
+            register_part(cheek, mat_haft, parts, smooth=True)
+            # Ergonomic turned handle grip extending downward on right cheek
+            knob = create_cylinder(f'SawHandle_{sgn}', cheek_w * 0.52, cheek_w * 0.44, H * 0.14, segs=12,
+                                   loc=(cx, 0.0, H * 0.07), bevel=cheek_w * 0.1)
+            register_part(knob, mat_haft, parts, smooth=True)
+
+        # Central mortised horizontal stretcher bar
+        stretcher = create_box('SawStretcher', (W * 0.92, cheek_d * 0.85, cheek_w * 1.15),
+                               loc=(0.0, 0.0, H * 0.54), bevel=cheek_w * 0.15)
+        register_part(stretcher, mat_haft, parts, smooth=True)
+
+        # Twisted cordage tension loop across top of cheeks + wooden windlass toggle stick
+        cord_r = max(0.004, cheek_d * 0.18)
+        top_z = H * 0.89
+        for dy in (-cord_r * 1.1, cord_r * 1.1):
+            c_pts = [(-W * 0.44, dy, top_z), (0.0, -dy, top_z), (W * 0.44, dy, top_z)]
+            tc = create_tube(f'SawTensionCord_{dy:.3f}', c_pts, cord_r, sides=7)
+            register_part(tc, mat_cord, parts, smooth=True)
+        toggle = create_box('SawToggleStick', (cheek_w * 0.55, cheek_d * 0.48, H * 0.36),
+                            loc=(0.0, 0.0, H * 0.76), rot=(0.12, 0.0, 0.0), bevel=cheek_w * 0.08)
+        register_part(toggle, mat_haft, parts, smooth=True)
+
+        # Serrated toothed metal/flint saw blade spanning bottom between cheeks
+        blade_z = H * 0.17
+        blade_h = max(0.018, H * 0.11)
+        blade_t = max(0.003, cheek_d * 0.14)
+        blade_w = W * 0.88
+        bm = bmesh.new()
+        n_teeth = 18
+        tooth_h = blade_h * 0.42
+        top_y_front = blade_t * 0.5
+        top_y_back = -blade_t * 0.5
+        # Build toothed ribbon prism directly so every saw tooth is crisp and solid
+        top_f, top_b = [], []
+        bot_f, bot_b = [], []
+        steps = n_teeth * 2 + 1
+        for i in range(steps):
+            u = i / (steps - 1)
+            x = -blade_w * 0.5 + u * blade_w
+            zt = blade_z + blade_h * 0.5
+            zb = blade_z - blade_h * 0.5 - (tooth_h if (i % 2 == 1) else 0.0)
+            top_f.append(bm.verts.new((x, top_y_front, zt)))
+            top_b.append(bm.verts.new((x, top_y_back, zt)))
+            bot_f.append(bm.verts.new((x, top_y_front, zb)))
+            bot_b.append(bm.verts.new((x, top_y_back, zb)))
+        for i in range(steps - 1):
+            bm.faces.new((bot_f[i], bot_f[i + 1], top_f[i + 1], top_f[i]))
+            bm.faces.new((top_b[i], top_b[i + 1], bot_b[i + 1], bot_b[i]))
+            bm.faces.new((top_f[i], top_f[i + 1], top_b[i + 1], top_b[i]))
+            bm.faces.new((bot_b[i], bot_b[i + 1], bot_f[i + 1], bot_f[i]))
+        bm.faces.new((bot_b[0], bot_f[0], top_f[0], top_b[0]))
+        bm.faces.new((bot_f[-1], bot_b[-1], top_b[-1], top_f[-1]))
+        saw_blade = make_mesh_from_bm('SawBlade', bm)
+        register_part(saw_blade, mat_blade, parts, smooth=False)
+
+        return parts, [round(W * 0.44, 4), round(H * 0.34, 4), 0.0]
+
+    # Hafted Chopping Axe (or transverse Adze) standing upright along Z (butt at Z=0, head near top Z=0.84*H)
     haft_h = H
     haft_r = max(0.013, min(D * 0.38, H * 0.032))
     n_pts = 18
@@ -1458,6 +2673,9 @@ def build_tool(spec, dims):
     bm.faces.new((r2[5], r2[4], edge_vs[4], edge_vs[3]))
 
     axe_head = make_mesh_from_bm('AxeHead', bm)
+    if sub == 'adze':
+        piv = Matrix.Translation(p_head) @ Matrix.Rotation(math.pi * 0.5, 4, 'X') @ Matrix.Translation(-p_head)
+        axe_head.matrix_world = piv @ axe_head.matrix_world
     register_part(axe_head, mat_head, parts, smooth=False)
 
     # Cross-hatched leather/sinew X-lashings + collar wraps around socket
@@ -1491,26 +2709,274 @@ def build_tool(spec, dims):
 
 
 def build_furniture(spec, dims):
-    """Mortise-and-tenon wooden bench/stool/table or resin-wrapped pitch torch."""
+    """Differentiated structures & lighting: ladder, pitch torch, oil lamp, A-frame drying rack, stool, or bench/table."""
     W, H, D = dims
     parts = []
-    label = (spec.get('label') or '').lower()
-    mat_wood = pick_spec_material(spec, ('body', 'frame', 'wood', 'plank'), 'wood')
-    mat_accent = pick_spec_material(spec, ('binding', 'trim', 'resin', 'metal'), 'resin')
+    sub = match_subkind(spec, [
+        ('ladder', ('ladder', 'stepladder')),
+        ('lamp', ('oil lamp', 'oil_lamp', 'lamp')),
+        ('torch', ('torch', 'brazier')),
+        ('rack', ('drying rack', 'drying_rack', 'rack', 'trestle', 'stand')),
+        ('stool', ('stool', 'seat')),
+        ('bench', ('bench', 'table', 'chair', 'desk', 'furniture')),
+    ], 'bench')
+    mat_wood = pick_spec_material(spec, ('body', 'frame', 'wood', 'plank', 'rail', 'handle'), 'wood')
+    mat_accent = pick_spec_material(spec, ('binding', 'trim', 'resin', 'pitch', 'metal', 'iron'), 'resin')
 
-    if any(k in label for k in ('torch', 'lamp', 'lantern')):
-        r_shaft = min(W, D) * 0.18
-        shaft = create_cylinder('TorchShaft', r_shaft * 0.72, r_shaft * 1.05, H * 0.76, segs=14,
-                                loc=(0, 0, H * 0.38), bevel=0.002)
+    if sub == 'ladder':
+        # Twin parallel hardwood side rails + evenly spaced mortised cylindrical rungs + rawhide end lashings
+        mat_rung = pick_spec_material(spec, ('rung', 'step', 'hardwood', 'wood'), 'hardwood')
+        mat_bind = pick_spec_material(spec, ('binding', 'lashing', 'cord', 'sinew'), 'cord')
+
+        rail_w = max(0.028, W * 0.095)
+        rail_d = max(0.038, D * 0.86)
+        rail_x = W * 0.5 - rail_w * 0.55
+
+        for sgn in (-1, 1):
+            rail = create_box(f'LadderRail_{sgn}', (rail_w, rail_d, H),
+                              loc=(sgn * rail_x, 0.0, H * 0.5), bevel=min(rail_w, rail_d) * 0.22)
+            register_part(rail, mat_wood, parts, smooth=True)
+
+        n_rungs = max(4, min(9, int(round(H / 0.30))))
+        rung_r = max(0.011, min(rail_d * 0.30, H / (n_rungs * 7.5)))
+        rung_span = W * 0.99
+        for i in range(n_rungs):
+            u = (i + 0.65) / (n_rungs + 0.30)
+            rz = u * H
+            rung = create_cylinder(f'LadderRung_{i}', rung_r, rung_r, rung_span, segs=14,
+                                   loc=(0.0, 0.0, rz), rot=(0.0, math.pi * 0.5, 0.0), bevel=rung_r * 0.2)
+            register_part(rung, mat_rung, parts, smooth=True)
+            # Rawhide cross-lashing collars on top and bottom rungs for authentic handcrafted look
+            if i == 0 or i == n_rungs - 1:
+                for sgn in (-1, 1):
+                    lash = create_torus(f'LadderLash_{i}_{sgn}', rail_d * 0.56, rung_r * 0.28,
+                                        maj_segs=14, min_segs=6, loc=(sgn * rail_x, 0.0, rz),
+                                        rot=(0.0, sgn * 0.55, 0.0))
+                    register_part(lash, mat_bind, parts, smooth=True)
+
+        return parts, [0.0, round(H * 0.5, 4), 0.0]
+
+    if sub == 'torch':
+        # Wrapped resin-soaked pitch head on tapered timber handle with leather grip and metal/cord fire-basket bands
+        has_metal = spec_has_metal(spec)
+        mat_pitch = pick_spec_material(spec, ('head', 'pitch', 'resin', 'rag', 'cloth'), 'resin')
+        mat_grip = pick_spec_material(spec, ('grip', 'wrap', 'leather'), 'leather')
+        mat_band = pick_spec_material(spec, ('band', 'ring', 'ferrule', 'iron', 'metal'), 'iron' if has_metal else 'cord')
+
+        r_max = min(W, D) * 0.48
+        r_shaft = max(0.012, r_max * 0.42)
+        shaft = create_cylinder('TorchShaft', r_shaft * 0.78, r_shaft * 1.10, H * 0.74, segs=16,
+                                loc=(0, 0, H * 0.37), bevel=r_shaft * 0.16)
         register_part(shaft, mat_wood, parts, smooth=True)
-        head = create_cylinder('TorchHead', r_shaft * 1.15, r_shaft * 1.95, H * 0.24, segs=16,
-                               loc=(0, 0, H * 0.86), bevel=r_shaft * 0.3)
-        register_part(head, mat_accent, parts, smooth=True)
-        for k in range(3):
-            band = create_torus(f'TorchBand_{k}', r_shaft * (1.2 + k * 0.22), r_shaft * 0.18,
-                                maj_segs=18, min_segs=7, loc=(0, 0, H * (0.76 + k * 0.06)))
-            register_part(band, 'iron', parts, smooth=True)
-        return parts, [0.0, round(H * 0.40, 4), 0.0]
+
+        # Ribbed leather hand-grip on lower third of handle
+        for k in range(6):
+            zk = H * (0.14 + k * 0.038)
+            gw = create_torus(f'TorchGrip_{k}', r_shaft * 0.96, r_shaft * 0.16, maj_segs=16, min_segs=6,
+                              loc=(0, 0, zk))
+            register_part(gw, mat_grip, parts, smooth=True)
+
+        # Flared forged-iron ferrule cup transitioning from shaft into pitch head
+        cup_prof = [
+            (r_shaft * 1.04, H * 0.66),
+            (r_shaft * 1.24, H * 0.72),
+            (r_max * 0.88, H * 0.79),
+            (r_max * 0.82, H * 0.80),
+            (r_shaft * 0.98, H * 0.67),
+        ]
+        cup = create_lathe_z('TorchCup', cup_prof, segs=20, closed_loop=True)
+        register_part(cup, mat_band, parts, smooth=True)
+
+        # Sculpted bulbous wrapped resin-soaked pitch rag head (Z = 0.71..1.0*H)
+        head_prof = [
+            (r_shaft * 1.05, H * 0.71),
+            (r_max * 0.86, H * 0.78),
+            (r_max * 1.00, H * 0.87),
+            (r_max * 0.92, H * 0.95),
+            (r_max * 0.62, H * 0.99),
+            (0.0, H),
+        ]
+        head = create_lathe_z('TorchPitchHead', head_prof, segs=22, closed_loop=False)
+        register_part(head, mat_pitch, parts, smooth=True)
+
+        # Criss-cross iron/cord retaining bands wrapping the pitch rag bundle
+        for k, (rz, rr) in enumerate([(H * 0.76, r_max * 0.82), (H * 0.83, r_max * 0.96), (H * 0.91, r_max * 0.97)]):
+            band = create_torus(f'TorchBand_{k}', rr, r_shaft * 0.17, maj_segs=20, min_segs=7,
+                                loc=(0, 0, rz), rot=(0.10 * (k - 1), 0.08 * (1 - k), 0))
+            register_part(band, mat_band if k < 2 else 'cord', parts, smooth=True)
+
+        return parts, [0.0, round(H * 0.30, 4), 0.0]
+
+    if sub == 'lamp':
+        # Pinched clay/bronze ancient oil lamp with footed reservoir, elongated wick spout (+X), charred wick, and loop handle (-X)
+        mat_lamp = pick_spec_material(spec, ('body', 'clay', 'bronze', 'vessel', 'lamp'), 'clay')
+        mat_wick = pick_spec_material(spec, ('wick', 'cord', 'fiber', 'resin'), 'resin')
+
+        body_r = min(W * 0.34, D * 0.48)
+        body_h = H * 0.86
+        cx = -W * 0.07
+
+        # Footed circular oil reservoir with sunken discus filling bowl & central oil hole bead
+        lamp_prof = [
+            (0.0, 0.0),
+            (body_r * 0.64, 0.0),
+            (body_r * 0.68, body_h * 0.10),
+            (body_r * 0.94, body_h * 0.36),
+            (body_r * 1.00, body_h * 0.56),
+            (body_r * 0.92, body_h * 0.80),
+            (body_r * 0.74, body_h * 0.96),
+            (body_r * 0.64, body_h * 1.00),
+            (body_r * 0.52, body_h * 0.78),
+            (body_r * 0.24, body_h * 0.64),
+            (0.0, body_h * 0.62),
+        ]
+        reservoir = create_lathe_z('OilLampBody', lamp_prof, segs=32, closed_loop=False)
+        reservoir.location = Vector((cx, 0.0, 0.0))
+        register_part(reservoir, mat_lamp, parts, smooth=True)
+
+        # Rim bead collar around filling discus
+        rim = create_torus('LampDiscusRim', body_r * 0.66, body_h * 0.065, maj_segs=28, min_segs=8,
+                           loc=(cx, 0.0, body_h * 0.96))
+        register_part(rim, mat_lamp, parts, smooth=True)
+
+        # Elongated pinched pouring/wick nozzle projecting cleanly along +X
+        bm_sp = bmesh.new()
+        sp_n = 10
+        sp_x0 = cx + body_r * 0.68
+        sp_x1 = W * 0.48
+        sp_t = max(0.005, body_r * 0.14)
+        o_rows, i_rows = [], []
+        for k in range(sp_n):
+            u = k / (sp_n - 1)
+            x = sp_x0 + u * (sp_x1 - sp_x0)
+            wy = body_r * (0.48 * (1.0 - u * 0.62))
+            z_bot = body_h * (0.16 + 0.44 * (u ** 1.3))
+            z_top = body_h * (0.86 + 0.14 * (u ** 1.2))
+            o_row = [
+                bm_sp.verts.new((x, -wy, z_top)),
+                bm_sp.verts.new((x, -wy * 0.72, z_bot + (z_top - z_bot) * 0.25)),
+                bm_sp.verts.new((x, 0.0, z_bot)),
+                bm_sp.verts.new((x, wy * 0.72, z_bot + (z_top - z_bot) * 0.25)),
+                bm_sp.verts.new((x, wy, z_top)),
+            ]
+            i_row = [
+                bm_sp.verts.new((x, -max(0.002, wy - sp_t), z_top)),
+                bm_sp.verts.new((x, -max(0.001, wy * 0.52 - sp_t * 0.5), z_bot + sp_t * 1.1)),
+                bm_sp.verts.new((x, 0.0, z_bot + sp_t * 0.85)),
+                bm_sp.verts.new((x, max(0.001, wy * 0.52 - sp_t * 0.5), z_bot + sp_t * 1.1)),
+                bm_sp.verts.new((x, max(0.002, wy - sp_t), z_top)),
+            ]
+            o_rows.append(o_row)
+            i_rows.append(i_row)
+        for k in range(sp_n - 1):
+            for j in range(4):
+                bm_sp.faces.new((o_rows[k][j], o_rows[k + 1][j], o_rows[k + 1][j + 1], o_rows[k][j + 1]))
+                bm_sp.faces.new((i_rows[k][j], i_rows[k][j + 1], i_rows[k + 1][j + 1], i_rows[k + 1][j]))
+            bm_sp.faces.new((o_rows[k][0], i_rows[k][0], i_rows[k + 1][0], o_rows[k + 1][0]))
+            bm_sp.faces.new((o_rows[k][-1], o_rows[k + 1][-1], i_rows[k + 1][-1], i_rows[k][-1]))
+        for j in range(4):
+            bm_sp.faces.new((o_rows[-1][j], i_rows[-1][j], i_rows[-1][j + 1], o_rows[-1][j + 1]))
+            bm_sp.faces.new((o_rows[0][j], o_rows[0][j + 1], i_rows[0][j + 1], i_rows[0][j]))
+        spout = make_mesh_from_bm('LampNozzle', bm_sp)
+        register_part(spout, mat_lamp, parts, smooth=True)
+
+        # Short braided charred wick nub resting in nozzle lip
+        wick_r = max(0.003, body_r * 0.085)
+        wick_pts = [
+            (sp_x1 - (sp_x1 - sp_x0) * 0.45, 0.0, body_h * 0.72),
+            (sp_x1 - (sp_x1 - sp_x0) * 0.12, 0.0, body_h * 0.86),
+            (sp_x1 + wick_r * 1.4, 0.0, body_h * 1.04),
+        ]
+        wick = create_tube('LampWick', wick_pts, [wick_r * 1.05, wick_r * 0.95, wick_r * 0.55], sides=8)
+        register_part(wick, mat_wick, parts, smooth=True)
+
+        # Sculpted curved finger-ring loop handle at -X opposite nozzle
+        h_rad = max(0.005, body_r * 0.11)
+        p0 = Vector((cx - body_r * 0.72, 0.0, body_h * 0.88))
+        p1 = Vector((cx - body_r * 1.48, 0.0, body_h * 1.02))
+        p2 = Vector((cx - body_r * 1.52, 0.0, body_h * 0.36))
+        p3 = Vector((cx - body_r * 0.86, 0.0, body_h * 0.32))
+        h_pts = []
+        for k in range(15):
+            u = k / 14.0
+            om = 1.0 - u
+            pt = (om ** 3) * p0 + 3 * (om ** 2) * u * p1 + 3 * om * (u ** 2) * p2 + (u ** 3) * p3
+            h_pts.append((pt.x, pt.y, pt.z))
+        handle = create_tube('LampHandle', h_pts, h_rad, sides=10, oval_ratio=0.72)
+        register_part(handle, mat_lamp, parts, smooth=True)
+
+        return parts, [round(cx - body_r * 1.1, 4), round(body_h * 0.65, 4), 0.0]
+
+    if sub == 'rack':
+        # Sturdy A-frame wooden drying rack with splayed end trestles, apex lashings, and 3 horizontal drying crossbars
+        mat_pole = pick_spec_material(spec, ('pole', 'bar', 'rail', 'hardwood', 'wood'), 'hardwood')
+        mat_bind = pick_spec_material(spec, ('binding', 'lashing', 'cord', 'rope', 'sinew'), 'cord')
+
+        pole_r = max(0.016, min(W, H, D) * 0.036)
+        end_x = W * 0.38
+        foot_y = D * 0.47
+        apex_z = H * 0.90
+
+        # Twin A-frame trestles at x = +/- end_x
+        for sx in (-1, 1):
+            tx = sx * end_x
+            # Front and back angled legs crossing cleanly at apex_z
+            for sy in (-1, 1):
+                p_foot = Vector((tx, sy * foot_y, 0.0))
+                p_top = Vector((tx, -sy * pole_r * 2.2, H * 0.99))
+                leg = create_stick_between(f'RackLeg_{sx}_{sy}', p_foot, p_top, pole_r * 1.08, pole_r * 0.92, segs=12)
+                register_part(leg, mat_wood, parts, smooth=True)
+
+            # Lower horizontal cross-tie brace joining the two A-frame legs at z = 0.28*H
+            tie_z = H * 0.28
+            tie_y = foot_y * (1.0 - tie_z / apex_z) * 1.06
+            tie = create_stick_between(f'RackTie_{sx}', (tx, -tie_y, tie_z), (tx, tie_y, tie_z),
+                                       pole_r * 0.82, pole_r * 0.82, segs=10)
+            register_part(tie, mat_wood, parts, smooth=True)
+
+            # Rawhide apex lashing collar cinching the crossed A-frame top
+            lash = create_torus(f'RackApexLash_{sx}', pole_r * 2.1, pole_r * 0.42, maj_segs=16, min_segs=6,
+                                loc=(tx, 0.0, apex_z), rot=(0.0, math.pi * 0.5, 0.0))
+            register_part(lash, mat_bind, parts, smooth=True)
+
+        # Top ridge drying crossbar resting cleanly in the A-frame apex crotch
+        top_bar = create_cylinder('RackRidgeBar', pole_r * 0.92, pole_r * 0.92, W, segs=14,
+                                  loc=(0.0, 0.0, apex_z + pole_r * 0.95), rot=(0.0, math.pi * 0.5, 0.0), bevel=pole_r * 0.18)
+        register_part(top_bar, mat_pole, parts, smooth=True)
+
+        # Two mid-height horizontal drying bars resting on front & back faces of the A-frames
+        mid_z = H * 0.58
+        mid_y = foot_y * (1.0 - mid_z / apex_z) + pole_r * 1.25
+        for sy in (-1, 1):
+            mbar = create_cylinder(f'RackMidBar_{sy}', pole_r * 0.78, pole_r * 0.78, W * 0.96, segs=12,
+                                   loc=(0.0, sy * mid_y, mid_z), rot=(0.0, math.pi * 0.5, 0.0), bevel=pole_r * 0.15)
+            register_part(mbar, mat_pole, parts, smooth=True)
+            for sx in (-1, 1):
+                mlash = create_torus(f'RackMidLash_{sx}_{sy}', pole_r * 1.35, pole_r * 0.30, maj_segs=14, min_segs=6,
+                                     loc=(sx * end_x, sy * (mid_y - pole_r * 0.5), mid_z), rot=(0.35 * sy, 0.45 * sx, 0.0))
+                register_part(mlash, mat_bind, parts, smooth=True)
+
+        return parts, [0.0, round(apex_z + pole_r, 4), 0.0]
+
+    if sub == 'stool':
+        # Turned round wooden stool with thick seat slab, 4 splayed turned legs, and cross stretchers
+        seat_r = min(W, D) * 0.49
+        seat_t = max(0.032, H * 0.11)
+        seat = create_cylinder('StoolSeat', seat_r * 0.97, seat_r, seat_t, segs=28,
+                               loc=(0.0, 0.0, H - seat_t * 0.5), bevel=seat_t * 0.22)
+        register_part(seat, mat_wood, parts, smooth=True)
+        leg_r = max(0.016, seat_r * 0.12)
+        for i in range(4):
+            a = (i + 0.5) * (math.pi * 0.5)
+            p_bot = Vector((seat_r * 0.88 * math.cos(a), seat_r * 0.88 * math.sin(a), 0.0))
+            p_top = Vector((seat_r * 0.56 * math.cos(a), seat_r * 0.56 * math.sin(a), H - seat_t * 0.82))
+            leg = create_stick_between(f'StoolLeg_{i}', p_bot, p_top, leg_r * 0.84, leg_r * 1.06, segs=12)
+            register_part(leg, mat_wood, parts, smooth=True)
+        st_z = H * 0.30
+        st_r = seat_r * 0.76
+        ring = create_torus('StoolStretcher', st_r, leg_r * 0.65, maj_segs=28, min_segs=8, loc=(0, 0, st_z))
+        register_part(ring, mat_wood, parts, smooth=True)
+        return parts, [0.0, round(H * 0.88, 4), 0.0]
 
     # Mortise-and-tenon wooden bench / table
     top_t = max(0.03, H * 0.11)
@@ -1543,9 +3009,368 @@ def build_furniture(spec, dims):
 
 
 def build_mortar(spec, dims):
-    """Carved thick-walled stone mortar bowl with resting angled stone pestle."""
+    """Differentiated craft stations: beehive kiln, leather bellows, saddle quern, fermentation crock, or stone mortar."""
     W, H, D = dims
     parts = []
+    sub = match_subkind(spec, [
+        ('kiln', ('kiln', 'oven', 'furnace', 'smelter', 'beehive')),
+        ('bellows', ('bellows', 'bellow')),
+        ('quern', ('quern', 'millstone', 'grindstone', 'metate')),
+        ('crock', ('fermenter', 'fermentation', 'crock', 'vat', 'pickle')),
+        ('mortar', ('mortar', 'pestle', 'crucible', 'press', 'filter')),
+    ], 'mortar')
+
+    if sub == 'kiln':
+        # Domed clay beehive kiln with stone plinth, arched front firebox tunnel (-Y), recessed hearth, and top chimney flue
+        mat_clay = pick_spec_material(spec, ('body', 'clay', 'brick', 'dome', 'mudbrick'), 'clay')
+        mat_stone = pick_spec_material(spec, ('base', 'plinth', 'hearth', 'stone'), 'stone')
+        mat_dark = pick_spec_material(spec, ('interior', 'firebox', 'charcoal', 'coal', 'resin'), 'resin')
+
+        dome_r = min(W, D * 0.86) * 0.48
+        cy = D * 0.06  # shift dome slightly +Y so arched firebox tunnel projects cleanly toward -Y camera
+
+        # Grounded circular stone foundation plinth (Z = 0..0.11*H)
+        plinth = create_cylinder('KilnPlinth', dome_r * 1.05, dome_r * 1.02, H * 0.11, segs=28,
+                                 loc=(0.0, cy, H * 0.055), bevel=H * 0.015)
+        register_part(plinth, mat_stone, parts, smooth=True)
+
+        # Thick-walled domed beehive chamber tapering into hollow top chimney flue (Z = 0.09..1.0*H)
+        flue_r = dome_r * 0.28
+        kiln_prof = [
+            (0.0, H * 0.09),
+            (dome_r * 1.00, H * 0.09),
+            (dome_r * 0.99, H * 0.24),
+            (dome_r * 0.93, H * 0.42),
+            (dome_r * 0.78, H * 0.60),
+            (dome_r * 0.52, H * 0.74),
+            (flue_r * 1.06, H * 0.82),
+            (flue_r * 0.96, H * 0.95),
+            (flue_r * 1.12, H * 0.98),
+            (flue_r * 1.04, H * 1.00),
+            (flue_r * 0.70, H * 1.00),
+            (flue_r * 0.66, H * 0.78),
+            (dome_r * 0.42, H * 0.68),
+            (0.0, H * 0.64),
+        ]
+        dome = create_lathe_z('KilnDome', kiln_prof, segs=32, closed_loop=False)
+        dome.location = Vector((0.0, cy, 0.0))
+        register_part(dome, mat_clay, parts, smooth=True)
+
+        # Subtle horizontal hand-built clay coil/course bands around dome exterior
+        for ci, (cr, cz) in enumerate([(dome_r * 0.97, H * 0.28), (dome_r * 0.88, H * 0.48), (dome_r * 0.68, H * 0.66)]):
+            rib = create_torus(f'KilnCourse_{ci}', cr, dome_r * 0.032, maj_segs=28, min_segs=6, loc=(0.0, cy, cz))
+            register_part(rib, mat_clay, parts, smooth=True)
+
+        # Protruding arched firebox tunnel on the front (-Y) facing viewer
+        fb_w = dome_r * 0.68
+        fb_h = H * 0.42
+        fb_y0 = cy - dome_r * 0.72
+        fb_y1 = cy - dome_r * 1.16
+        arch_t = dome_r * 0.14
+        # Stone hearth sill floor projecting forward
+        sill = create_box('KilnHearthSill', (fb_w + arch_t * 2.2, abs(fb_y0 - fb_y1) + dome_r * 0.26, H * 0.08),
+                          loc=(0.0, (fb_y0 + fb_y1) * 0.5 - dome_r * 0.04, H * 0.04), bevel=H * 0.015)
+        register_part(sill, mat_stone, parts, smooth=True)
+
+        # Arched clay tunnel hood (vaulted horseshoe arch extruded along Y from dome into front mouth)
+        bm_a = bmesh.new()
+        a_n = 13
+        y_vals = [fb_y0, fb_y1]
+        o_rings, i_rings = [], []
+        rx_o, rz_o = fb_w * 0.5 + arch_t, fb_h
+        rx_i, rz_i = fb_w * 0.5, fb_h - arch_t
+        for yv in y_vals:
+            o_r, i_r = [], []
+            for k in range(a_n):
+                ang = math.pi * k / (a_n - 1)  # 0 (+X) -> pi/2 (top) -> pi (-X)
+                ca, sa = math.cos(ang), math.sin(ang)
+                o_r.append(bm_a.verts.new((rx_o * ca, yv, H * 0.07 + rz_o * sa)))
+                i_r.append(bm_a.verts.new((rx_i * ca, yv, H * 0.07 + rz_i * sa)))
+            o_rings.append(o_r)
+            i_rings.append(i_r)
+        for k in range(a_n - 1):
+            bm_a.faces.new((o_rings[0][k], o_rings[1][k], o_rings[1][k + 1], o_rings[0][k + 1]))
+            bm_a.faces.new((i_rings[0][k], i_rings[0][k + 1], i_rings[1][k + 1], i_rings[1][k]))
+            # Front arched face & back cap
+            bm_a.faces.new((o_rings[1][k], i_rings[1][k], i_rings[1][k + 1], o_rings[1][k + 1]))
+            bm_a.faces.new((o_rings[0][k], o_rings[0][k + 1], i_rings[0][k + 1], i_rings[0][k]))
+        # Bottom arch foot caps
+        bm_a.faces.new((o_rings[0][0], i_rings[0][0], i_rings[1][0], o_rings[1][0]))
+        bm_a.faces.new((o_rings[0][-1], o_rings[1][-1], i_rings[1][-1], i_rings[0][-1]))
+        arch_hood = make_mesh_from_bm('KilnFireboxArch', bm_a)
+        register_part(arch_hood, mat_clay, parts, smooth=True)
+
+        # Dark recessed firebox back-wall inside tunnel so opening reads unmistakably deep & hollow
+        fb_back = create_cylinder('KilnFireboxShadow', fb_w * 0.49, fb_w * 0.49, dome_r * 0.22, segs=18,
+                                  loc=(0.0, fb_y0 + dome_r * 0.04, H * 0.07 + (fb_h - arch_t) * 0.46),
+                                  rot=(math.pi * 0.5, 0.0, 0.0))
+        fb_back.scale = Vector((1.0, 1.0, (fb_h - arch_t) / max(fb_w * 0.5, 1e-4)))
+        register_part(fb_back, mat_dark, parts, smooth=True)
+
+        # Two charred firewood billets resting on the stone hearth sill inside firebox mouth
+        log_r = max(0.015, fb_w * 0.085)
+        for li, (lx, lz, rot_z) in enumerate([(-fb_w * 0.14, H * 0.08 + log_r, 0.14), (fb_w * 0.12, H * 0.08 + log_r * 1.1, -0.18)]):
+            flog = create_cylinder(f'KilnLog_{li}', log_r, log_r * 0.92, abs(fb_y0 - fb_y1) * 0.95, segs=10,
+                                   loc=(lx, (fb_y0 + fb_y1) * 0.5, lz), rot=(math.pi * 0.5, 0.0, rot_z))
+            register_part(flog, 'bark', parts, smooth=True)
+
+        return parts, [0.0, round(H * 0.45, 4), 0.0]
+
+    if sub == 'bellows':
+        # Twin hinged teardrop hardwood paddles + 3-fold pleated leather accordion gusset + tapered blast nozzle
+        has_metal = spec_has_metal(spec)
+        mat_wood = pick_spec_material(spec, ('body', 'paddle', 'handle', 'wood'), 'hardwood')
+        mat_leath = pick_spec_material(spec, ('gusset', 'bellows', 'leather', 'hide', 'bag'), 'leather')
+        mat_nozzle = pick_spec_material(spec, ('nozzle', 'spout', 'tip', 'iron', 'bronze', 'metal', 'clay'), 'bronze' if has_metal else 'clay')
+        mat_collar = 'iron' if has_metal else 'cord'
+
+        # Oriented along X: handles at -X, teardrop body centered, tapered blast nozzle at +X
+        paddle_t = max(0.012, H * 0.085)
+        nozzle_len = W * 0.25
+        body_x0 = -W * 0.18
+        body_x1 = W * 0.24
+        body_len = body_x1 - body_x0
+        body_half_w = D * 0.49
+        hinge_x = body_x1
+        hinge_z = paddle_t * 1.8
+        open_ang = math.atan2(H * 0.72, W * 0.72)  # natural ~20-26 deg open wedge angle
+
+        def teardrop_ring(n_segs=26):
+            """2D (x, y) contour of teardrop bellows body (excluding handle)."""
+            pts = []
+            for i in range(n_segs):
+                a = 2.0 * math.pi * i / n_segs
+                # Smooth pear/teardrop: wide rounded back (-X), tapering toward hinge nose (+X)
+                ca, sa = math.cos(a), math.sin(a)
+                # Map ca in [-1, 1] -> x in [body_x0, body_x1]
+                u = (ca + 1.0) * 0.5  # 0 at back, 1 at nose
+                x = body_x0 + u * body_len
+                taper = (1.0 - 0.78 * (u ** 1.35))
+                y = sa * body_half_w * taper
+                pts.append((x, y))
+            return pts
+
+        ring2d = teardrop_ring(28)
+
+        def make_paddle(name, tilt_rad, z_offset):
+            bm = bmesh.new()
+            # Top & bottom rings of teardrop plate
+            bot_vs = [bm.verts.new((px, py, -paddle_t * 0.5)) for px, py in ring2d]
+            top_vs = [bm.verts.new((px, py, paddle_t * 0.5)) for px, py in ring2d]
+            n = len(ring2d)
+            for i in range(n):
+                inext = (i + 1) % n
+                bm.faces.new((bot_vs[i], bot_vs[inext], top_vs[inext], top_vs[i]))
+            c_bot = bm.verts.new(((body_x0 + body_x1) * 0.45, 0.0, -paddle_t * 0.5))
+            c_top = bm.verts.new(((body_x0 + body_x1) * 0.45, 0.0, paddle_t * 0.5))
+            for i in range(n):
+                inext = (i + 1) % n
+                bm.faces.new((c_bot, bot_vs[inext], bot_vs[i]))
+                bm.faces.new((c_top, top_vs[i], top_vs[inext]))
+            bmesh.ops.bevel(bm, geom=list(bm.edges), offset=paddle_t * 0.16, segments=1, affect='EDGES', clamp_overlap=True)
+            obj = make_mesh_from_bm(name, bm)
+            # Pivot around (hinge_x, 0, z_offset)
+            pivot = Matrix.Translation((hinge_x, 0.0, z_offset)) @ Matrix.Rotation(tilt_rad, 4, 'Y') @ Matrix.Translation((-hinge_x, 0.0, 0.0))
+            obj.matrix_world = pivot
+            return obj, pivot
+
+        # Bottom paddle flat on ground (Z = paddle_t * 0.5), top paddle tilted open upward toward -X (positive Y rotation lifts -X!)
+        bot_pad, bot_piv = make_paddle('BellowsBotPaddle', 0.0, paddle_t * 0.55)
+        top_pad, top_piv = make_paddle('BellowsTopPaddle', open_ang, hinge_z + paddle_t * 0.55)
+        register_part(bot_pad, mat_wood, parts, smooth=True)
+        register_part(top_pad, mat_wood, parts, smooth=True)
+
+        # Elongated sculpted ergonomic handles extending from back (-X) of both paddles
+        hdl_len = W * 0.34
+        hdl_w = body_half_w * 0.34
+        for nm, piv in [('BellowsBotHandle', bot_piv), ('BellowsTopHandle', top_piv)]:
+            hdl = create_box(nm, (hdl_len, hdl_w, paddle_t * 0.92),
+                             loc=(body_x0 - hdl_len * 0.44, 0.0, 0.0), bevel=paddle_t * 0.32)
+            hdl.matrix_world = piv @ hdl.matrix_world
+            register_part(hdl, mat_wood, parts, smooth=True)
+
+        # 3-fold pleated accordion leather gusset wall connecting bottom & top paddles seamlessly!
+        bm_g = bmesh.new()
+        n_layers = 7  # 0 (bot) -> 1 (in) -> 2 (out) -> 3 (in) -> 4 (out) -> 5 (in) -> 6 (top)
+        g_rings = []
+        cx_body = (body_x0 + body_x1) * 0.46
+        for li in range(n_layers):
+            t = li / (n_layers - 1)
+            # Odd layers tuck inward to create crisp pleated V-folds
+            indent = 0.84 if (li % 2 == 1) else 0.97
+            row = []
+            for px, py in ring2d:
+                p_bot = bot_piv @ Vector((px, py, paddle_t * 0.35))
+                p_top = top_piv @ Vector((px, py, -paddle_t * 0.35))
+                p_mid = p_bot.lerp(p_top, t)
+                # Tuck inward toward centerline proportionally to gap opening
+                scale_in = 1.0 - (1.0 - indent) * (1.0 - max(0.0, (px - body_x0) / max(body_len, 1e-4)) * 0.55)
+                gx = cx_body + (p_mid.x - cx_body) * scale_in
+                gy = p_mid.y * scale_in
+                row.append(bm_g.verts.new((gx, gy, p_mid.z)))
+            g_rings.append(row)
+        n_r = len(ring2d)
+        for li in range(n_layers - 1):
+            for i in range(n_r):
+                inext = (i + 1) % n_r
+                bm_g.faces.new((g_rings[li][i], g_rings[li][inext], g_rings[li + 1][inext], g_rings[li + 1][i]))
+        gusset = make_mesh_from_bm('BellowsLeatherGusset', bm_g)
+        register_part(gusset, mat_leath, parts, smooth=False)
+
+        # Brass/iron tack studs along the upper teardrop paddle rim for rich craft detail
+        stud_r = max(0.003, paddle_t * 0.24)
+        for i in range(0, len(ring2d), 3):
+            px, py = ring2d[i]
+            sp = top_piv @ Vector((px * 0.94 + cx_body * 0.06, py * 0.90, paddle_t * 0.52))
+            stud = create_sphere(f'BellowsStud_{i}', stud_r, segs=8, rings=6, loc=sp)
+            register_part(stud, mat_nozzle, parts, smooth=True)
+
+        # Tapered forged metal blast nozzle (tuyere) + heavy collar ring at +X nose
+        noz_z = hinge_z * 0.72
+        noz_r0 = max(paddle_t * 1.15, body_half_w * 0.19)
+        noz_r1 = noz_r0 * 0.38
+        nozzle = create_cylinder('BellowsNozzle', noz_r0, noz_r1, nozzle_len, segs=20,
+                                 loc=(hinge_x + nozzle_len * 0.45, 0.0, noz_z), rot=(0.0, math.pi * 0.5, 0.0))
+        register_part(nozzle, mat_nozzle, parts, smooth=True)
+        collar = create_torus('NozzleCollar', noz_r0 * 1.08, noz_r0 * 0.22, maj_segs=20, min_segs=8,
+                              loc=(hinge_x + nozzle_len * 0.06, 0.0, noz_z), rot=(0.0, math.pi * 0.5, 0.0))
+        register_part(collar, mat_collar, parts, smooth=True)
+
+        return parts, [round(-W * 0.38, 4), round(H * 0.55, 4), 0.0]
+
+    if sub == 'quern':
+        # Authentic saddle quern: concave lower grinding stone slab + rounded loaf-shaped hand muller rubbing stone
+        mat_base = pick_spec_material(spec, ('body', 'lower', 'base', 'stone', 'quern'), 'stone')
+        mat_muller = pick_spec_material(spec, ('muller', 'upper', 'hand', 'stone', 'grinder'), 'flint' if mat_base == 'stone' else mat_base)
+
+        # Sculpted oval lower saddle stone (Z = 0 .. 0.62*H) with smooth concave grinding basin along X
+        base_h = H * 0.62
+        bm = bmesh.new()
+        nx, ny = 17, 13
+        top_g, bot_g = [], []
+        for ix in range(nx):
+            ux = (ix / (nx - 1)) * 2.0 - 1.0  # -1..+1 along X
+            tr, br = [], []
+            for iy in range(ny):
+                uy = (iy / (ny - 1)) * 2.0 - 1.0  # -1..+1 along Y
+                # Smooth super-ellipse stone footprint
+                r2 = ux * ux + uy * uy
+                # Clamp corner vertices onto smooth oval perimeter
+                rad = math.hypot(ux, uy)
+                if rad > 1.0:
+                    sx, sy = ux / rad, uy / rad
+                else:
+                    sx, sy = ux, uy
+                px = sx * (W * 0.50)
+                py = sy * (D * 0.50)
+                # Natural gently beveled sides + deep concave saddle dish across center!
+                edge_drop = max(0.0, (min(1.0, rad) - 0.72) / 0.28)
+                saddle_scoop = base_h * 0.40 * (1.0 - min(1.0, (sx * 1.15) ** 2)) * (1.0 - min(1.0, (sy * 1.25) ** 2))
+                zt = base_h - saddle_scoop - base_h * 0.18 * (edge_drop ** 2)
+                zb = base_h * 0.14 * (edge_drop ** 2.2)
+                # Subtle chiseled stone surface roughness
+                n = (_value_noise(px * 18.0, py * 18.0, 1.3) - 0.5) * base_h * 0.04
+                tr.append(bm.verts.new((px, py, max(zb + 0.015, zt + n))))
+                br.append(bm.verts.new((px, py, max(0.0, zb))))
+            top_g.append(tr)
+            bot_g.append(br)
+        for ix in range(nx - 1):
+            for iy in range(ny - 1):
+                bm.faces.new((top_g[ix][iy], top_g[ix + 1][iy], top_g[ix + 1][iy + 1], top_g[ix][iy + 1]))
+                bm.faces.new((bot_g[ix][iy], bot_g[ix][iy + 1], bot_g[ix + 1][iy + 1], bot_g[ix + 1][iy]))
+        for ix in range(nx - 1):
+            bm.faces.new((bot_g[ix][0], bot_g[ix + 1][0], top_g[ix + 1][0], top_g[ix][0]))
+            bm.faces.new((bot_g[ix][-1], top_g[ix][-1], top_g[ix + 1][-1], bot_g[ix + 1][-1]))
+        for iy in range(ny - 1):
+            bm.faces.new((bot_g[0][iy], top_g[0][iy], top_g[0][iy + 1], bot_g[0][iy + 1]))
+            bm.faces.new((bot_g[-1][iy], bot_g[-1][iy + 1], top_g[-1][iy + 1], top_g[-1][iy]))
+        bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-4)
+        lower = make_mesh_from_bm('QuernLowerStone', bm)
+        register_part(lower, mat_base, parts, smooth=True)
+
+        # Rounded loaf-shaped hand muller rubbing stone resting transversely across the concave basin
+        muller_rx = W * 0.18
+        muller_ry = D * 0.42
+        muller_rz = H * 0.30
+        bm_m = bmesh.new()
+        bmesh.ops.create_uvsphere(bm_m, u_segments=22, v_segments=14, radius=1.0)
+        for v in bm_m.verts:
+            # Flat grinding underside, domed ergonomic palm-grip top
+            z_mod = v.co.z * (0.45 if v.co.z < 0 else 1.0)
+            v.co = Vector((v.co.x * muller_rx, v.co.y * muller_ry, z_mod * muller_rz))
+        muller = make_mesh_from_bm('QuernHandMuller', bm_m)
+        muller.location = Vector((W * 0.08, 0.0, base_h * 0.68 + muller_rz * 0.36))
+        muller.rotation_euler = Euler((0.0, -0.08, 0.14), 'XYZ')
+        register_part(muller, mat_muller, parts, smooth=True)
+
+        return parts, [round(W * 0.08, 4), round(H * 0.82, 4), 0.0]
+
+    if sub == 'crock':
+        # Broad glazed stoneware/clay fermentation crock with water-seal gutter rim, twin lug handles, and fitted domed lid
+        mat_crock = pick_spec_material(spec, ('body', 'crock', 'glaze', 'clay', 'vessel'), 'glaze')
+        mat_lid = pick_spec_material(spec, ('lid', 'cap', 'trim', 'glaze'), mat_crock)
+
+        max_r = min(W, D) * 0.45
+        body_h = H * 0.82
+        wall = max(0.012, max_r * 0.11)
+
+        # Broad cylindrical-bellied stoneware body with stepped water-seal rim gutter
+        crock_prof = [
+            (0.0, 0.0),
+            (max_r * 0.84, 0.0),
+            (max_r * 0.90, body_h * 0.08),
+            (max_r * 0.98, body_h * 0.32),
+            (max_r * 1.00, body_h * 0.62),
+            (max_r * 0.95, body_h * 0.84),
+            (max_r * 1.04, body_h * 0.90),  # outer water-seal gutter flange
+            (max_r * 1.04, body_h * 1.00),
+            (max_r * 0.94, body_h * 1.00),
+            (max_r * 0.92, body_h * 0.90),  # recessed water-seal trough
+            (max_r * 0.82, body_h * 0.90),
+            (max_r * 0.80, body_h * 0.98),  # inner collar lip
+            (max_r * 0.72, body_h * 0.98),
+            (max_r * 0.74, body_h * 0.62),
+            (max_r * 0.70, body_h * 0.12),
+            (0.0, body_h * 0.10),
+        ]
+        crock = create_lathe_z('FermentationCrock', crock_prof, segs=36, closed_loop=False)
+        register_part(crock, mat_crock, parts, smooth=True)
+
+        # Subtle decorative horizontal glaze bands / throwing rings around upper belly
+        for bi, bz in enumerate((body_h * 0.34, body_h * 0.72)):
+            band = create_torus(f'CrockBand_{bi}', max_r * 0.99, wall * 0.28, maj_segs=34, min_segs=6, loc=(0, 0, bz))
+            register_part(band, mat_crock, parts, smooth=True)
+
+        # Twin sturdy curved lug/ear handles on +/-X upper shoulders
+        lug_r = max(0.009, max_r * 0.10)
+        for sgn in (-1, 1):
+            l_pts = [
+                (sgn * max_r * 0.94, -max_r * 0.24, body_h * 0.76),
+                (sgn * max_r * 1.16, -max_r * 0.16, body_h * 0.78),
+                (sgn * max_r * 1.18, 0.0, body_h * 0.79),
+                (sgn * max_r * 1.16, max_r * 0.16, body_h * 0.78),
+                (sgn * max_r * 0.94, max_r * 0.24, body_h * 0.76),
+            ]
+            lug = create_tube(f'CrockHandle_{sgn}', l_pts, lug_r, sides=10, oval_ratio=0.72)
+            register_part(lug, mat_crock, parts, smooth=True)
+
+        # Fitted domed glazed lid seated in water-seal channel with turned knob handle (Z = 0.75*H..1.0*H)
+        lid_prof = [
+            (max_r * 0.87, body_h * 0.92),  # flange skirt dipping into gutter
+            (max_r * 0.90, body_h * 1.01),
+            (max_r * 0.86, H * 0.87),
+            (max_r * 0.56, H * 0.91),
+            (max_r * 0.16, H * 0.925),
+            (max_r * 0.13, H * 0.955),      # knob neck
+            (max_r * 0.24, H * 0.978),      # rounded knob crown
+            (max_r * 0.20, H * 0.996),
+            (0.0, H),
+        ]
+        lid = create_lathe_z('CrockLid', lid_prof, segs=36, closed_loop=False)
+        register_part(lid, mat_lid, parts, smooth=True)
+
+        return parts, [0.0, round(H * 0.96, 4), 0.0]
+
     mat_stone = pick_spec_material(spec, ('body', 'bowl', 'stone'), 'stone')
     mat_pestle = pick_spec_material(spec, ('pestle', 'handle', 'grinder'), mat_stone)
 
@@ -1761,17 +3586,17 @@ ARCHETYPE_ALIASES = {
     'cordage': build_cordage, 'rope': build_cordage, 'string': build_cordage, 'twine': build_cordage, 'cord': build_cordage, 'net': build_cordage,
     'bow': build_bow, 'sling': build_bow, 'atlatl': build_bow,
     'arrow': build_arrow, 'dart': build_arrow, 'harpoon': build_arrow, 'spear': build_arrow,
-    'pot': build_pot, 'bowl': build_pot, 'jar': build_pot, 'jug': build_pot, 'vessel': build_pot, 'amphora': build_pot, 'cup': build_pot, 'crock': build_pot,
+    'pot': build_pot, 'bowl': build_pot, 'jar': build_pot, 'jug': build_pot, 'pitcher': build_pot, 'vessel': build_pot, 'amphora': build_pot, 'cup': build_pot, 'mug': build_pot, 'bucket': build_pot, 'pail': build_pot, 'tub': build_pot,
     'basket': build_basket, 'creel': build_basket, 'hamper': build_basket, 'cradle': build_basket,
     'trap': build_trap, 'snare': build_trap, 'deadfall': build_trap, 'weir': build_trap,
-    'raft': build_raft, 'boat': build_raft, 'canoe': build_raft, 'sled': build_raft, 'travois': build_raft,
-    'clothing': build_clothing, 'cloak': build_clothing, 'tunic': build_clothing, 'moccasin': build_clothing, 'hat': build_clothing, 'pouch': build_clothing, 'satchel': build_clothing,
+    'raft': build_raft, 'boat': build_raft, 'canoe': build_raft, 'dugout': build_raft, 'sled': build_raft, 'sledge': build_raft, 'travois': build_raft,
+    'clothing': build_clothing, 'cloak': build_clothing, 'tunic': build_clothing, 'moccasin': build_clothing, 'boot': build_clothing, 'shoe': build_clothing, 'hat': build_clothing, 'pouch': build_clothing, 'satchel': build_clothing, 'bag': build_clothing,
     'wheel': build_wheel, 'cart': build_wheel, 'pulley': build_wheel, 'loom': build_wheel,
     'spindle': build_spindle, 'drop_spindle': build_spindle, 'whorl': build_spindle,
     'mat': build_mat, 'braided_mat': build_mat, 'woven_mat': build_mat, 'rug': build_mat, 'pad': build_mat, 'carpet': build_mat, 'blanket': build_mat,
-    'tool': build_tool, 'axe': build_tool, 'adze': build_tool, 'knife': build_tool, 'chisel': build_tool, 'hammer': build_tool, 'hoe': build_tool, 'needle': build_tool, 'hook': build_tool, 'awl': build_tool, 'saw': build_tool,
-    'furniture': build_furniture, 'bench': build_furniture, 'table': build_furniture, 'rack': build_furniture, 'ladder': build_furniture, 'torch': build_furniture, 'lamp': build_furniture, 'chair': build_furniture, 'stool': build_furniture,
-    'mortar': build_mortar, 'kiln': build_mortar, 'bellows': build_mortar, 'fermenter': build_mortar, 'quern': build_mortar, 'press': build_mortar, 'crucible': build_mortar, 'filter': build_mortar,
+    'tool': build_tool, 'axe': build_tool, 'adze': build_tool, 'knife': build_tool, 'dagger': build_tool, 'chisel': build_tool, 'hammer': build_tool, 'mallet': build_tool, 'maul': build_tool, 'hoe': build_tool, 'needle': build_tool, 'hook': build_tool, 'fishhook': build_tool, 'awl': build_tool, 'saw': build_tool,
+    'furniture': build_furniture, 'bench': build_furniture, 'table': build_furniture, 'rack': build_furniture, 'drying_rack': build_furniture, 'ladder': build_furniture, 'torch': build_furniture, 'lamp': build_furniture, 'oil_lamp': build_furniture, 'chair': build_furniture, 'stool': build_furniture,
+    'mortar': build_mortar, 'kiln': build_mortar, 'oven': build_mortar, 'bellows': build_mortar, 'fermenter': build_mortar, 'crock': build_mortar, 'quern': build_mortar, 'millstone': build_mortar, 'press': build_mortar, 'crucible': build_mortar, 'filter': build_mortar,
 }
 
 
@@ -1780,10 +3605,13 @@ def infer_archetype(spec: dict) -> tuple:
     if kind in ARCHETYPE_ALIASES:
         return kind, ARCHETYPE_ALIASES[kind]
 
-    text = f"{kind} {spec.get('label', '')} {spec.get('shapeNotes', '')}".lower()
-    for key, fn in ARCHETYPE_ALIASES.items():
-        if key in text:
-            return key, fn
+    # Prioritize label over shapeNotes using word-boundary matching so incidental words never mis-route
+    for field in ((spec.get('label') or '').lower(), (spec.get('shapeNotes') or '').lower()):
+        if not field:
+            continue
+        for key, fn in ARCHETYPE_ALIASES.items():
+            if _word_match(field, (key,)):
+                return key, fn
 
     props = spec.get('properties') or {}
     if float(props.get('containerMl') or 0) > 0:

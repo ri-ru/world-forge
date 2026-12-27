@@ -10,7 +10,7 @@
   },
   "scripts": {
     "start": "node server.mjs",
-    "test": "node --test test/*.test.mjs"
+    "test": "node --test test/*.test.mjs tests/*.test.js"
   },
   "engines": {
     "node": ">=20.0.0"

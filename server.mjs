@@ -1,6 +1,7 @@
 import http from 'node:http';
 import fs from 'node:fs/promises';
-import { existsSync, createReadStream } from 'node:fs';
+import { existsSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
 import path from 'node:path';
 import os from 'node:os';
 import { spawn } from 'node:child_process';
@@ -22,6 +23,25 @@ const __dirname = path.dirname(__filename);
 export const DEFAULT_PORT = 4195;
 export const DEFAULT_HOST = '0.0.0.0';
 const MAX_BODY_BYTES = 512 * 1024; // 512 KB JSON cap (prevents abuse while fitting large recipes)
+const MAX_LATENCY_SAMPLES = 1000; // Bounded in-memory sliding window for /metrics percentiles
+
+function computeLatencyStats(samples) {
+  const n = samples.length;
+  if (n === 0) {
+    return { p50: 0, p95: 0, max: 0, samples: 0 };
+  }
+  const sorted = [...samples].sort((a, b) => a - b);
+  const pct = (p) => {
+    const idx = Math.min(n - 1, Math.max(0, Math.ceil((p / 100) * n) - 1));
+    return Math.round(sorted[idx]);
+  };
+  return {
+    p50: pct(50),
+    p95: pct(95),
+    max: Math.round(sorted[n - 1]),
+    samples: n,
+  };
+}
 
 function resolveDefaultBlenderBin() {
   if (process.env.BLENDER_BIN) return process.env.BLENDER_BIN;
@@ -180,11 +200,44 @@ export function createForgeServer(options = {}) {
   const queue = new JobQueue(maxConcurrent);
   const inFlight = new Map(); // specHash -> Promise
   const startedAt = new Date().toISOString();
+  const startedAtMs = Date.now();
   let lastDevice = null;
+
+  const metrics = {
+    totalRequests: 0,
+    cacheHits: 0,
+    cacheMisses: 0,
+    forgedOk: 0,
+    forgedErrors: 0,
+    latencySamples: [],
+  };
+
+  function recordLatency(ms) {
+    metrics.latencySamples.push(ms);
+    if (metrics.latencySamples.length > MAX_LATENCY_SAMPLES) {
+      metrics.latencySamples.shift();
+    }
+  }
 
   async function ensureCacheDir() {
     await fs.mkdir(cacheDir, { recursive: true });
   }
+
+  async function cleanupStaleTemps() {
+    await ensureCacheDir();
+    const entries = await fs.readdir(cacheDir, { withFileTypes: true }).catch(() => []);
+    const removed = [];
+    for (const ent of entries) {
+      if (ent.name.startsWith('.tmp-')) {
+        const full = path.join(cacheDir, ent.name);
+        await fs.rm(full, { recursive: true, force: true }).catch(() => {});
+        removed.push(ent.name);
+      }
+    }
+    return removed;
+  }
+
+  const ready = cleanupStaleTemps();
 
   async function readCachedEntry(hash) {
     const dir = path.join(cacheDir, hash);
@@ -206,7 +259,63 @@ export function createForgeServer(options = {}) {
     }
   }
 
+  async function publishStageDir(stageDir, targetDir, { force = false } = {}) {
+    // Fast path: atomic directory rename when targetDir does not exist yet
+    if (!force) {
+      try {
+        await fs.rename(stageDir, targetDir);
+        return;
+      } catch (err) {
+        const code = err && err.code;
+        if (code !== 'EEXIST' && code !== 'ENOTEMPTY' && code !== 'EPERM' && code !== 'EACCES') {
+          throw err;
+        }
+        // Another writer may have committed the same immutable hash first; verify before discarding
+        if (existsSync(path.join(targetDir, 'model.glb')) && existsSync(path.join(targetDir, 'meta.json'))) {
+          await fs.rm(stageDir, { recursive: true, force: true }).catch(() => {});
+          return;
+        }
+      }
+    }
+
+    // Replacement / recovery path: move old target aside, rename staged dir in, then delete old
+    const trashDir = path.join(cacheDir, `.tmp-old-${Date.now()}-${randomBytes(4).toString('hex')}`);
+    let movedOld = false;
+    if (existsSync(targetDir)) {
+      try {
+        await fs.rename(targetDir, trashDir);
+        movedOld = true;
+      } catch {
+        movedOld = false;
+      }
+    }
+
+    try {
+      await fs.rename(stageDir, targetDir);
+    } catch {
+      // Windows fallback if an active reader briefly locked targetDir: atomic per-file temp->rename inside targetDir
+      await fs.mkdir(targetDir, { recursive: true });
+      const files = await fs.readdir(stageDir);
+      const suffix = randomBytes(4).toString('hex');
+      for (const name of files) {
+        const src = path.join(stageDir, name);
+        const dst = path.join(targetDir, name);
+        const tmpDst = path.join(targetDir, `.${name}.tmp-${suffix}`);
+        await fs.copyFile(src, tmpDst);
+        await fs.rename(tmpDst, dst);
+      }
+      await fs.rm(stageDir, { recursive: true, force: true }).catch(() => {});
+    } finally {
+      if (movedOld) {
+        await fs.rm(trashDir, { recursive: true, force: true }).catch(() => {});
+      }
+    }
+  }
+
   async function forgeSpec(rawInput, { maxTriangles = DEFAULT_MAX_TRIANGLES, force = false } = {}) {
+    metrics.totalRequests++;
+    await ready;
+
     const norm = normalizeSpec(rawInput);
     if (norm && norm.valid === false) {
       const err = new Error(norm.reason || 'Invalid spec');
@@ -222,22 +331,26 @@ export function createForgeServer(options = {}) {
     if (!force) {
       const cached = await readCachedEntry(hash);
       if (cached && cached.triangles <= triBudget) {
+        metrics.cacheHits++;
         return cached;
       }
     }
 
     if (inFlight.has(hash)) {
+      metrics.cacheMisses++;
       return inFlight.get(hash);
     }
+
+    metrics.cacheMisses++;
 
     const jobPromise = queue.enqueue(async () => {
       const t0 = Date.now();
       const targetDir = path.join(cacheDir, hash);
-      const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), `world-forge-${hash.slice(0, 8)}-`));
-      const specPath = path.join(tmpDir, 'spec.json');
-      const glbPath = path.join(tmpDir, 'model.glb');
-      const previewPath = path.join(tmpDir, 'preview.png');
-      const metaPath = path.join(tmpDir, 'meta.json');
+      const stageDir = await fs.mkdtemp(path.join(cacheDir, `.tmp-${hash.slice(0, 8)}-`));
+      const specPath = path.join(stageDir, 'spec.json');
+      const glbPath = path.join(stageDir, 'model.glb');
+      const previewPath = path.join(stageDir, 'preview.png');
+      const metaPath = path.join(stageDir, 'meta.json');
 
       try {
         await fs.writeFile(specPath, JSON.stringify(norm, null, 2), 'utf8');
@@ -326,12 +439,13 @@ export function createForgeServer(options = {}) {
           spec: norm,
         };
 
-        await fs.mkdir(targetDir, { recursive: true });
-        await fs.copyFile(glbPath, path.join(targetDir, 'model.glb'));
-        if (hasPreview) {
-          await fs.copyFile(previewPath, path.join(targetDir, 'preview.png'));
-        }
-        await fs.writeFile(path.join(targetDir, 'meta.json'), JSON.stringify(finalMeta, null, 2), 'utf8');
+        await fs.writeFile(metaPath, JSON.stringify(finalMeta, null, 2), 'utf8');
+        await fs.rm(specPath, { force: true }).catch(() => {});
+
+        await publishStageDir(stageDir, targetDir, { force });
+
+        metrics.forgedOk++;
+        recordLatency(elapsedMs);
 
         return {
           ...finalMeta,
@@ -340,8 +454,13 @@ export function createForgeServer(options = {}) {
           glbUrl: `/assets/${hash}.glb`,
           previewUrl: hasPreview ? `/previews/${hash}.png` : null,
         };
+      } catch (err) {
+        metrics.forgedErrors++;
+        throw err;
       } finally {
-        await fs.rm(tmpDir, { recursive: true, force: true }).catch(() => {});
+        if (existsSync(stageDir)) {
+          await fs.rm(stageDir, { recursive: true, force: true }).catch(() => {});
+        }
       }
     }).finally(() => {
       inFlight.delete(hash);
@@ -352,7 +471,7 @@ export function createForgeServer(options = {}) {
   }
 
   async function listCatalog() {
-    await ensureCacheDir();
+    await ready;
     const entries = await fs.readdir(cacheDir, { withFileTypes: true }).catch(() => []);
     const items = [];
     for (const ent of entries) {
@@ -362,6 +481,43 @@ export function createForgeServer(options = {}) {
     }
     items.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
     return items;
+  }
+
+  async function getCacheStats() {
+    await ready;
+    const entries = await fs.readdir(cacheDir, { withFileTypes: true }).catch(() => []);
+    let cachedAssets = 0;
+    let cacheBytes = 0;
+    for (const ent of entries) {
+      if (!ent.isDirectory() || !/^[a-f0-9]{64}$/.test(ent.name)) continue;
+      const dir = path.join(cacheDir, ent.name);
+      if (!existsSync(path.join(dir, 'model.glb')) || !existsSync(path.join(dir, 'meta.json'))) continue;
+      cachedAssets++;
+      const files = await fs.readdir(dir).catch(() => []);
+      for (const fname of files) {
+        const st = await fs.stat(path.join(dir, fname)).catch(() => null);
+        if (st && st.isFile()) cacheBytes += st.size;
+      }
+    }
+    return { cachedAssets, cacheBytes };
+  }
+
+  async function getMetrics() {
+    const { cachedAssets, cacheBytes } = await getCacheStats();
+    return {
+      ok: true,
+      uptimeSec: Math.round((Date.now() - startedAtMs) / 1000),
+      totalRequests: metrics.totalRequests,
+      cacheHits: metrics.cacheHits,
+      cacheMisses: metrics.cacheMisses,
+      forgedOk: metrics.forgedOk,
+      forgedErrors: metrics.forgedErrors,
+      inFlight: inFlight.size,
+      queued: queue.pending.length,
+      latencyMs: computeLatencyStats(metrics.latencySamples),
+      cachedAssets,
+      cacheBytes,
+    };
   }
 
   const server = http.createServer(async (req, res) => {
@@ -396,6 +552,12 @@ export function createForgeServer(options = {}) {
         return;
       }
 
+      if (req.method === 'GET' && pathname === '/metrics') {
+        const m = await getMetrics();
+        sendJson(res, 200, m);
+        return;
+      }
+
       if (req.method === 'GET' && pathname === '/catalog') {
         const items = await listCatalog();
         sendJson(res, 200, { ok: true, count: items.length, items });
@@ -419,19 +581,24 @@ export function createForgeServer(options = {}) {
       if (req.method === 'GET' && glbMatch) {
         const hash = glbMatch[1];
         const glbPath = path.join(cacheDir, hash, 'model.glb');
-        if (!existsSync(glbPath)) {
-          sendJson(res, 404, { ok: false, error: 'GLB asset not found' });
-          return;
+        let buf;
+        try {
+          buf = await fs.readFile(glbPath);
+        } catch (err) {
+          if (err && err.code === 'ENOENT') {
+            sendJson(res, 404, { ok: false, error: 'GLB asset not found' });
+            return;
+          }
+          throw err;
         }
-        const stat = await fs.stat(glbPath);
         setCorsHeaders(res);
         res.writeHead(200, {
           'Content-Type': 'model/gltf-binary',
-          'Content-Length': stat.size,
+          'Content-Length': buf.byteLength,
           'Cache-Control': 'public, max-age=31536000, immutable',
           'ETag': `"${hash}"`,
         });
-        createReadStream(glbPath).pipe(res);
+        res.end(buf);
         return;
       }
 
@@ -439,19 +606,24 @@ export function createForgeServer(options = {}) {
       if (req.method === 'GET' && pngMatch) {
         const hash = pngMatch[1];
         const pngPath = path.join(cacheDir, hash, 'preview.png');
-        if (!existsSync(pngPath)) {
-          sendJson(res, 404, { ok: false, error: 'Preview PNG not found' });
-          return;
+        let buf;
+        try {
+          buf = await fs.readFile(pngPath);
+        } catch (err) {
+          if (err && err.code === 'ENOENT') {
+            sendJson(res, 404, { ok: false, error: 'Preview PNG not found' });
+            return;
+          }
+          throw err;
         }
-        const stat = await fs.stat(pngPath);
         setCorsHeaders(res);
         res.writeHead(200, {
           'Content-Type': 'image/png',
-          'Content-Length': stat.size,
+          'Content-Length': buf.byteLength,
           'Cache-Control': 'public, max-age=31536000, immutable',
           'ETag': `"${hash}-png"`,
         });
-        createReadStream(pngPath).pipe(res);
+        res.end(buf);
         return;
       }
 
@@ -474,7 +646,12 @@ export function createForgeServer(options = {}) {
     }
   });
 
-  return { server, forgeSpec, listCatalog, queue };
+  // Prevent premature keep-alive socket drops (fixes UND_ERR_SOCKET on pooled clients like Node undici/fetch)
+  server.keepAliveTimeout = 65_000;
+  server.headersTimeout = 66_000;
+  server.requestTimeout = 180_000;
+
+  return { server, forgeSpec, listCatalog, getMetrics, cleanupStaleTemps, ready, queue };
 }
 
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === __filename;
