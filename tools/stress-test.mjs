@@ -406,26 +406,25 @@ export const PHASE_A_SPECS = [
           { type: 'bevel_box', size: [0.148, 0.011, 0.014], bevel: 0.002, pos: [0, 0.138, -0.074], material: 'wood' },
           { type: 'bevel_box', size: [0.014, 0.011, 0.148], bevel: 0.002, pos: [0.074, 0.138, 0], material: 'wood' },
           { type: 'bevel_box', size: [0.014, 0.011, 0.148], bevel: 0.002, pos: [-0.074, 0.138, 0], material: 'wood' },
-          // Upper cornice collar + pyramidal roof hood + bronze chimney cap
+          // Upper cornice collar + crisp faceted pyramidal roof hood + bronze chimney cap
           { type: 'bevel_box', size: [0.19, 0.022, 0.19], bevel: 0.004, pos: [0, 0.242, 0], material: 'hardwood' },
-          { type: 'cone', radiusBottom: 0.148, radiusTop: 0.044, height: 0.056, segments: 4, pos: [0, 0.281, 0], rotDeg: [0, 45, 0], material: 'bronze' },
+          { type: 'cone', radiusBottom: 0.148, radiusTop: 0.044, height: 0.056, segments: 4, pos: [0, 0.281, 0], rotDeg: [0, 45, 0], smooth: false, material: 'bronze' },
           { type: 'cylinder', radius: 0.036, height: 0.028, segments: 18, pos: [0, 0.314, 0], material: 'bronze' },
           { type: 'cone', radiusBottom: 0.052, radiusTop: 0.008, height: 0.022, segments: 18, pos: [0, 0.336, 0], material: 'bronze' },
-          // Arched bronze carrying bail handle
+          // Smoothly arched bronze carrying bail handle (15 points)
           {
             type: 'tube_curve',
             material: 'bronze',
             radius: 0.0065,
             segments: 10,
-            points: [
-              [-0.088, 0.244, 0],
-              [-0.092, 0.315, 0],
-              [-0.052, 0.354, 0],
-              [0, 0.362, 0],
-              [0.052, 0.354, 0],
-              [0.092, 0.315, 0],
-              [0.088, 0.244, 0],
-            ],
+            points: Array.from({ length: 15 }, (_, k) => {
+              const a = (Math.PI * k) / 14;
+              return [
+                Number((-0.088 * Math.cos(a)).toFixed(4)),
+                Number((0.244 + 0.118 * Math.sin(a)).toFixed(4)),
+                0,
+              ];
+            }),
           },
         ],
       },
@@ -464,10 +463,10 @@ export const PHASE_A_SPECS = [
               [0.0, 0.116],
             ],
           },
-          // Bronze outer chapter bezel ring
-          { type: 'torus', majorRadius: 0.152, minorRadius: 0.0075, majorSegments: 36, minorSegments: 10, pos: [0, 0.118, 0], rotDeg: [90, 0, 0], material: 'bronze' },
-          // Inner compass rose ring
-          { type: 'torus', majorRadius: 0.095, minorRadius: 0.0045, majorSegments: 32, minorSegments: 8, pos: [0, 0.118, 0], rotDeg: [90, 0, 0], material: 'bronze' },
+          // Bronze outer chapter bezel ring (horizontal flat on dial face)
+          { type: 'torus', majorRadius: 0.152, minorRadius: 0.0075, majorSegments: 36, minorSegments: 10, pos: [0, 0.118, 0], material: 'bronze' },
+          // Inner compass rose ring (horizontal flat on dial face)
+          { type: 'torus', majorRadius: 0.095, minorRadius: 0.0045, majorSegments: 32, minorSegments: 8, pos: [0, 0.118, 0], material: 'bronze' },
           // 12 radial bronze hour-marker bars around the dial face
           {
             type: 'radial_array',

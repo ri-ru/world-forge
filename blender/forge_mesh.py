@@ -69,16 +69,16 @@ def resolve_material_preset(name_hint: str) -> str:
         return 'stone'
     if any(k in s for k in ('leather', 'hide', 'rawhide', 'suede', 'buckskin')):
         return 'leather'
-    if any(k in s for k in ('linen', 'canvas', 'cotton')):
-        return 'linen'
-    if any(k in s for k in ('cloth', 'wool', 'fabric', 'woven', 'felt', 'cloak', 'tunic')):
-        return 'cloth'
     if any(k in s for k in ('bark',)):
         return 'bark'
     if any(k in s for k in ('reed', 'bamboo', 'cane', 'wicker', 'willow')):
         return 'reed'
     if any(k in s for k in ('grass', 'straw', 'hay')):
         return 'grass'
+    if any(k in s for k in ('linen', 'canvas', 'cotton')):
+        return 'linen'
+    if any(k in s for k in ('cloth', 'wool', 'fabric', 'woven', 'felt', 'cloak', 'tunic')):
+        return 'cloth'
     if any(k in s for k in ('sinew', 'tendon', 'gut')):
         return 'sinew'
     if any(k in s for k in ('rope', 'cord', 'twine', 'hemp', 'fiber', 'string', 'jute', 'lashing')):
@@ -1717,21 +1717,28 @@ def build_clothing(spec, dims):
         strap_r = max(0.005, min(W, D) * 0.048)
 
         # Rounded gusseted bag body standing cleanly on Z=0
+        body_bevel = min(bag_d * 0.28, bag_w * 0.10)
         body = create_box('SatchelBody', (bag_w, bag_d, bag_h),
-                          loc=(0.0, 0.0, bag_h * 0.5), bevel=min(bag_d * 0.34, bag_w * 0.14), segments=3)
+                          loc=(0.0, 0.0, bag_h * 0.5), bevel=body_bevel, segments=3)
         register_part(body, mat_bag, parts, smooth=True)
 
-        # Stitched side welt piping wrapping around left, bottom, and right perimeter
-        welt_r = max(0.0035, bag_d * 0.045)
+        # Snug stitched side welt piping hugging the gusset perimeter (rounded corners matching body bevel)
+        welt_r = max(0.0032, bag_d * 0.042)
+        wx_edge = bag_w * 0.50 - welt_r * 0.25
+        wz_bot = welt_r * 1.15
+        cr_w = body_bevel * 0.92
         for wy_sgn in (-1, 1):
-            w_pts = [
-                (-bag_w * 0.48, wy_sgn * bag_d * 0.36, bag_h * 0.86),
-                (-bag_w * 0.49, wy_sgn * bag_d * 0.36, bag_h * 0.10),
-                (-bag_w * 0.38, wy_sgn * bag_d * 0.36, welt_r * 1.1),
-                (bag_w * 0.38, wy_sgn * bag_d * 0.36, welt_r * 1.1),
-                (bag_w * 0.49, wy_sgn * bag_d * 0.36, bag_h * 0.10),
-                (bag_w * 0.48, wy_sgn * bag_d * 0.36, bag_h * 0.86),
-            ]
+            wy = wy_sgn * (bag_d * 0.50 - body_bevel * 0.55)
+            w_pts = [(-wx_edge, wy, bag_h * 0.84), (-wx_edge, wy, wz_bot + cr_w)]
+            # Bottom-left rounded corner
+            for k in range(1, 5):
+                a = math.pi + (k / 4.0) * (math.pi * 0.5)
+                w_pts.append((-(wx_edge - cr_w) + cr_w * math.cos(a), wy, (wz_bot + cr_w) + cr_w * math.sin(a)))
+            # Bottom-right rounded corner
+            for k in range(5):
+                a = math.pi * 1.5 + (k / 4.0) * (math.pi * 0.5)
+                w_pts.append(((wx_edge - cr_w) + cr_w * math.cos(a), wy, (wz_bot + cr_w) + cr_w * math.sin(a)))
+            w_pts.append((wx_edge, wy, bag_h * 0.84))
             welt = create_tube(f'SatchelWelt_{wy_sgn}', w_pts, welt_r, sides=6)
             register_part(welt, mat_cord, parts, smooth=True)
 
@@ -2469,38 +2476,44 @@ def build_tool(spec, dims):
             shaft = create_tube('NeedleShaft', shaft_pts, shaft_rads, sides=12)
             register_part(shaft, mat_body, parts, smooth=True)
 
-            # Pierced eye formed by two smooth symmetrical side cheeks leaving a true open eye slot!
-            eye_z0 = L * 0.75
-            eye_z1 = L * 0.97
-            eye_w = r_mid * 1.35
+            # Pierced eye formed by two smooth sleek symmetrical side cheeks leaving a true elongated needle eye slot
+            eye_z0 = L * 0.74
+            eye_z1 = L * 0.985
+            eye_w = r_mid * 0.92
             for sgn in (-1, 1):
                 c_pts = []
                 c_rads = []
-                for k in range(9):
-                    u = k / 8.0
+                for k in range(11):
+                    u = k / 10.0
                     s = math.sin(u * math.pi)
-                    cx = sgn * (r_mid * 0.25 + eye_w * s)
+                    cx = sgn * (r_mid * 0.16 + eye_w * s)
                     cz = eye_z0 + u * (eye_z1 - eye_z0)
                     c_pts.append((cx, 0.0, cz))
-                    c_rads.append(r_mid * (0.68 - 0.18 * s))
+                    c_rads.append(r_mid * (0.62 - 0.16 * s))
                 cheek = create_tube(f'NeedleEyeCheek_{sgn}', c_pts, c_rads, sides=8, oval_ratio=0.72)
                 register_part(cheek, mat_body, parts, smooth=True)
-            cap = create_sphere('NeedleHeadCap', r_mid * 0.78, segs=12, rings=8, loc=(0.0, 0.0, eye_z1), scale=(1.15, 0.75, 1.0))
+            cap = create_sphere('NeedleHeadCap', r_mid * 0.66, segs=12, rings=8, loc=(0.0, 0.0, eye_z1), scale=(1.08, 0.72, 1.15))
             register_part(cap, mat_body, parts, smooth=True)
 
-            # Graceful loop of sinew/linen thread passing right through the open needle eye
-            th_r = max(0.0014, r_mid * 0.34)
+            # Smooth flowing loop of sinew/linen thread passing right through the open needle eye (24 smooth spline points)
+            th_r = max(0.0014, r_mid * 0.30)
             eye_zc = (eye_z0 + eye_z1) * 0.5
-            th_pts = [
-                (0.0, -r_mid * 3.8, eye_zc - L * 0.18),
-                (0.0, -r_mid * 2.2, eye_zc - L * 0.05),
-                (0.0, -r_mid * 0.6, eye_zc),
-                (0.0, r_mid * 0.6, eye_zc),
-                (r_mid * 1.8, r_mid * 2.4, eye_zc - L * 0.06),
-                (r_mid * 3.2, r_mid * 1.6, eye_zc - L * 0.22),
-                (r_mid * 1.6, r_mid * 0.2, eye_zc - L * 0.36),
-            ]
-            thread = create_tube('NeedleThread', th_pts, th_r, sides=6)
+            th_pts = []
+            for k in range(25):
+                u = k / 24.0  # 0..1 flowing from front dangle through eye into graceful trailing curve
+                if u <= 0.35:
+                    t = u / 0.35
+                    tx = -r_mid * 0.35 * math.sin(t * math.pi)
+                    ty = -r_mid * 3.4 * (1.0 - t) - r_mid * 0.2 * t
+                    tz = eye_zc - L * 0.16 * ((1.0 - t) ** 1.35)
+                else:
+                    t = (u - 0.35) / 0.65
+                    ang = t * math.pi * 1.12
+                    tx = r_mid * 2.8 * math.sin(ang)
+                    ty = r_mid * 2.6 * math.sin(t * math.pi * 0.82)
+                    tz = eye_zc - L * 0.38 * (t ** 1.28)
+                th_pts.append((tx, ty, tz))
+            thread = create_tube('NeedleThread', th_pts, th_r, sides=7)
             register_part(thread, mat_thread, parts, smooth=True)
 
         if horizontal:
@@ -2770,15 +2783,16 @@ def build_furniture(spec, dims):
                               loc=(0, 0, zk))
             register_part(gw, mat_grip, parts, smooth=True)
 
-        # Flared forged-iron ferrule cup transitioning from shaft into pitch head
+        # Flared ferrule cup cleanly wrapping shaft exterior (zero z-fighting at lower collar)
         cup_prof = [
-            (r_shaft * 1.04, H * 0.66),
-            (r_shaft * 1.24, H * 0.72),
-            (r_max * 0.88, H * 0.79),
-            (r_max * 0.82, H * 0.80),
-            (r_shaft * 0.98, H * 0.67),
+            (r_shaft * 0.96, H * 0.65),
+            (r_shaft * 1.22, H * 0.655),
+            (r_shaft * 1.32, H * 0.72),
+            (r_max * 0.92, H * 0.79),
+            (r_max * 0.84, H * 0.80),
+            (r_shaft * 0.96, H * 0.68),
         ]
-        cup = create_lathe_z('TorchCup', cup_prof, segs=20, closed_loop=True)
+        cup = create_lathe_z('TorchCup', cup_prof, segs=22, closed_loop=True)
         register_part(cup, mat_band, parts, smooth=True)
 
         # Sculpted bulbous wrapped resin-soaked pitch rag head (Z = 0.71..1.0*H)
@@ -2802,13 +2816,13 @@ def build_furniture(spec, dims):
         return parts, [0.0, round(H * 0.30, 4), 0.0]
 
     if sub == 'lamp':
-        # Pinched clay/bronze ancient oil lamp with footed reservoir, elongated wick spout (+X), charred wick, and loop handle (-X)
+        # Pinched clay/bronze ancient oil lamp with footed reservoir, organic wick spout (+X), charred wick, and loop handle (-X)
         mat_lamp = pick_spec_material(spec, ('body', 'clay', 'bronze', 'vessel', 'lamp'), 'clay')
-        mat_wick = pick_spec_material(spec, ('wick', 'cord', 'fiber', 'resin'), 'resin')
+        mat_wick = 'resin'
 
-        body_r = min(W * 0.34, D * 0.48)
+        body_r = min(W * 0.36, D * 0.48)
         body_h = H * 0.86
-        cx = -W * 0.07
+        cx = -W * 0.08
 
         # Footed circular oil reservoir with sunken discus filling bowl & central oil hole bead
         lamp_prof = [
@@ -2833,31 +2847,32 @@ def build_furniture(spec, dims):
                            loc=(cx, 0.0, body_h * 0.96))
         register_part(rim, mat_lamp, parts, smooth=True)
 
-        # Elongated pinched pouring/wick nozzle projecting cleanly along +X
+        # Elongated pinched pouring/wick nozzle projecting smoothly from belly along +X
         bm_sp = bmesh.new()
-        sp_n = 10
-        sp_x0 = cx + body_r * 0.68
-        sp_x1 = W * 0.48
-        sp_t = max(0.005, body_r * 0.14)
+        sp_n = 11
+        sp_x0 = cx + body_r * 0.56
+        sp_x1 = W * 0.46
+        sp_t = max(0.005, body_r * 0.13)
         o_rows, i_rows = [], []
         for k in range(sp_n):
             u = k / (sp_n - 1)
             x = sp_x0 + u * (sp_x1 - sp_x0)
-            wy = body_r * (0.48 * (1.0 - u * 0.62))
-            z_bot = body_h * (0.16 + 0.44 * (u ** 1.3))
-            z_top = body_h * (0.86 + 0.14 * (u ** 1.2))
+            # Smooth teardrop pinch narrowing gently to rounded wick nozzle tip
+            wy = body_r * (0.52 * ((1.0 - u * 0.68) ** 0.9))
+            z_bot = body_h * (0.12 + 0.50 * (u ** 1.45))
+            z_top = body_h * (0.76 + 0.18 * math.sin(u * math.pi * 0.62))
             o_row = [
                 bm_sp.verts.new((x, -wy, z_top)),
-                bm_sp.verts.new((x, -wy * 0.72, z_bot + (z_top - z_bot) * 0.25)),
+                bm_sp.verts.new((x, -wy * 0.78, z_bot + (z_top - z_bot) * 0.34)),
                 bm_sp.verts.new((x, 0.0, z_bot)),
-                bm_sp.verts.new((x, wy * 0.72, z_bot + (z_top - z_bot) * 0.25)),
+                bm_sp.verts.new((x, wy * 0.78, z_bot + (z_top - z_bot) * 0.34)),
                 bm_sp.verts.new((x, wy, z_top)),
             ]
             i_row = [
                 bm_sp.verts.new((x, -max(0.002, wy - sp_t), z_top)),
-                bm_sp.verts.new((x, -max(0.001, wy * 0.52 - sp_t * 0.5), z_bot + sp_t * 1.1)),
+                bm_sp.verts.new((x, -max(0.001, wy * 0.55 - sp_t * 0.45), z_bot + sp_t * 1.1)),
                 bm_sp.verts.new((x, 0.0, z_bot + sp_t * 0.85)),
-                bm_sp.verts.new((x, max(0.001, wy * 0.52 - sp_t * 0.5), z_bot + sp_t * 1.1)),
+                bm_sp.verts.new((x, max(0.001, wy * 0.55 - sp_t * 0.45), z_bot + sp_t * 1.1)),
                 bm_sp.verts.new((x, max(0.002, wy - sp_t), z_top)),
             ]
             o_rows.append(o_row)
@@ -3093,12 +3108,19 @@ def build_mortar(spec, dims):
         arch_hood = make_mesh_from_bm('KilnFireboxArch', bm_a)
         register_part(arch_hood, mat_clay, parts, smooth=True)
 
-        # Dark recessed firebox back-wall inside tunnel so opening reads unmistakably deep & hollow
-        fb_back = create_cylinder('KilnFireboxShadow', fb_w * 0.49, fb_w * 0.49, dome_r * 0.22, segs=18,
-                                  loc=(0.0, fb_y0 + dome_r * 0.04, H * 0.07 + (fb_h - arch_t) * 0.46),
-                                  rot=(math.pi * 0.5, 0.0, 0.0))
-        fb_back.scale = Vector((1.0, 1.0, (fb_h - arch_t) / max(fb_w * 0.5, 1e-4)))
-        register_part(fb_back, mat_dark, parts, smooth=True)
+        # Flat-bottomed dark recessed firebox back-wall set neatly inside tunnel arch (reads cleanly as hollow firebox mouth)
+        bm_fb = bmesh.new()
+        fb_y_wall = fb_y0 - dome_r * 0.10
+        fb_arc_vs = []
+        for k in range(a_n):
+            ang = math.pi * k / (a_n - 1)
+            fb_arc_vs.append(bm_fb.verts.new((rx_i * 0.98 * math.cos(ang), fb_y_wall, H * 0.075 + rz_i * 0.98 * math.sin(ang))))
+        fb_c = bm_fb.verts.new((0.0, fb_y_wall, H * 0.075))
+        for k in range(a_n - 1):
+            bm_fb.faces.new((fb_c, fb_arc_vs[k], fb_arc_vs[k + 1]))
+        bmesh.ops.solidify(bm_fb, geom=list(bm_fb.faces), thickness=dome_r * 0.06)
+        fb_back = make_mesh_from_bm('KilnFireboxShadow', bm_fb)
+        register_part(fb_back, mat_dark, parts, smooth=False)
 
         # Two charred firewood billets resting on the stone hearth sill inside firebox mouth
         log_r = max(0.015, fb_w * 0.085)
@@ -3170,16 +3192,16 @@ def build_mortar(spec, dims):
         # Bottom paddle flat on ground (Z = paddle_t * 0.5), top paddle tilted open upward toward -X (positive Y rotation lifts -X!)
         bot_pad, bot_piv = make_paddle('BellowsBotPaddle', 0.0, paddle_t * 0.55)
         top_pad, top_piv = make_paddle('BellowsTopPaddle', open_ang, hinge_z + paddle_t * 0.55)
-        register_part(bot_pad, mat_wood, parts, smooth=True)
-        register_part(top_pad, mat_wood, parts, smooth=True)
+        register_part(bot_pad, mat_wood, parts, smooth=False)
+        register_part(top_pad, mat_wood, parts, smooth=False)
 
-        # Elongated sculpted ergonomic handles extending from back (-X) of both paddles
+        # Elongated sculpted ergonomic handles extending cleanly out the back (-X) of both paddles!
         hdl_len = W * 0.34
-        hdl_w = body_half_w * 0.34
+        hdl_w = body_half_w * 0.30
+        hdl_local = Matrix.Translation((body_x0 - hdl_len * 0.42, 0.0, 0.0))
         for nm, piv in [('BellowsBotHandle', bot_piv), ('BellowsTopHandle', top_piv)]:
-            hdl = create_box(nm, (hdl_len, hdl_w, paddle_t * 0.92),
-                             loc=(body_x0 - hdl_len * 0.44, 0.0, 0.0), bevel=paddle_t * 0.32)
-            hdl.matrix_world = piv @ hdl.matrix_world
+            hdl = create_box(nm, (hdl_len, hdl_w, paddle_t * 0.92), bevel=paddle_t * 0.34)
+            hdl.matrix_world = piv @ hdl_local
             register_part(hdl, mat_wood, parts, smooth=True)
 
         # 3-fold pleated accordion leather gusset wall connecting bottom & top paddles seamlessly!
@@ -3236,48 +3258,54 @@ def build_mortar(spec, dims):
         mat_base = pick_spec_material(spec, ('body', 'lower', 'base', 'stone', 'quern'), 'stone')
         mat_muller = pick_spec_material(spec, ('muller', 'upper', 'hand', 'stone', 'grinder'), 'flint' if mat_base == 'stone' else mat_base)
 
-        # Sculpted oval lower saddle stone (Z = 0 .. 0.62*H) with smooth concave grinding basin along X
+        # Sculpted smooth polar-ring oval lower saddle stone (Z = 0 .. 0.62*H) with zero corner pinches!
         base_h = H * 0.62
         bm = bmesh.new()
-        nx, ny = 17, 13
-        top_g, bot_g = [], []
-        for ix in range(nx):
-            ux = (ix / (nx - 1)) * 2.0 - 1.0  # -1..+1 along X
+        n_segs = 32
+        n_rad = 6
+        top_rings, bot_rings = [], []
+        for ri in range(1, n_rad + 1):
+            rf = ri / n_rad  # 0..1 from center to outer oval rim
             tr, br = [], []
-            for iy in range(ny):
-                uy = (iy / (ny - 1)) * 2.0 - 1.0  # -1..+1 along Y
-                # Smooth super-ellipse stone footprint
-                r2 = ux * ux + uy * uy
-                # Clamp corner vertices onto smooth oval perimeter
-                rad = math.hypot(ux, uy)
-                if rad > 1.0:
-                    sx, sy = ux / rad, uy / rad
-                else:
-                    sx, sy = ux, uy
-                px = sx * (W * 0.50)
-                py = sy * (D * 0.50)
-                # Natural gently beveled sides + deep concave saddle dish across center!
-                edge_drop = max(0.0, (min(1.0, rad) - 0.72) / 0.28)
-                saddle_scoop = base_h * 0.40 * (1.0 - min(1.0, (sx * 1.15) ** 2)) * (1.0 - min(1.0, (sy * 1.25) ** 2))
-                zt = base_h - saddle_scoop - base_h * 0.18 * (edge_drop ** 2)
-                zb = base_h * 0.14 * (edge_drop ** 2.2)
-                # Subtle chiseled stone surface roughness
-                n = (_value_noise(px * 18.0, py * 18.0, 1.3) - 0.5) * base_h * 0.04
-                tr.append(bm.verts.new((px, py, max(zb + 0.015, zt + n))))
+            for si in range(n_segs):
+                a = 2.0 * math.pi * si / n_segs
+                ca, sa = math.cos(a), math.sin(a)
+                px = rf * (W * 0.50) * ca
+                py = rf * (D * 0.50) * sa
+                # Smooth concave saddle grinding basin scooping across center (deeper along Y, curved along X)
+                saddle = base_h * 0.42 * ((1.0 - min(1.0, (rf * ca) ** 2)) * (1.0 - min(1.0, (rf * sa * 1.15) ** 2)))
+                rim_drop = base_h * 0.16 * (max(0.0, (rf - 0.80) / 0.20) ** 1.8)
+                n = (_value_noise(px * 16.0, py * 16.0, 1.3) - 0.5) * base_h * 0.035
+                zt = base_h - saddle - rim_drop + n
+                zb = base_h * 0.12 * (max(0.0, (rf - 0.78) / 0.22) ** 2.0)
+                tr.append(bm.verts.new((px, py, max(zb + 0.015, zt))))
                 br.append(bm.verts.new((px, py, max(0.0, zb))))
-            top_g.append(tr)
-            bot_g.append(br)
-        for ix in range(nx - 1):
-            for iy in range(ny - 1):
-                bm.faces.new((top_g[ix][iy], top_g[ix + 1][iy], top_g[ix + 1][iy + 1], top_g[ix][iy + 1]))
-                bm.faces.new((bot_g[ix][iy], bot_g[ix][iy + 1], bot_g[ix + 1][iy + 1], bot_g[ix + 1][iy]))
-        for ix in range(nx - 1):
-            bm.faces.new((bot_g[ix][0], bot_g[ix + 1][0], top_g[ix + 1][0], top_g[ix][0]))
-            bm.faces.new((bot_g[ix][-1], top_g[ix][-1], top_g[ix + 1][-1], bot_g[ix + 1][-1]))
-        for iy in range(ny - 1):
-            bm.faces.new((bot_g[0][iy], top_g[0][iy], top_g[0][iy + 1], bot_g[0][iy + 1]))
-            bm.faces.new((bot_g[-1][iy], bot_g[-1][iy + 1], top_g[-1][iy + 1], top_g[-1][iy]))
-        bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-4)
+            top_rings.append(tr)
+            bot_rings.append(br)
+        # Center vertices
+        c_top = bm.verts.new((0.0, 0.0, base_h * 0.58))
+        c_bot = bm.verts.new((0.0, 0.0, 0.0))
+        for si in range(n_segs):
+            sn = (si + 1) % n_segs
+            bm.faces.new((c_top, top_rings[0][si], top_rings[0][sn]))
+            bm.faces.new((c_bot, bot_rings[0][sn], bot_rings[0][si]))
+        for ri in range(n_rad - 1):
+            for si in range(n_segs):
+                sn = (si + 1) % n_segs
+                bm.faces.new((top_rings[ri][si], top_rings[ri + 1][si], top_rings[ri + 1][sn], top_rings[ri][sn]))
+                bm.faces.new((bot_rings[ri][si], bot_rings[ri][sn], bot_rings[ri + 1][sn], bot_rings[ri + 1][si]))
+        # Smooth bulging outer stone flank wall connecting bottom rim to top rim
+        mid_ring = []
+        for si in range(n_segs):
+            a = 2.0 * math.pi * si / n_segs
+            px = (W * 0.515) * math.cos(a)
+            py = (D * 0.515) * math.sin(a)
+            zm = (top_rings[-1][si].co.z + bot_rings[-1][si].co.z) * 0.5
+            mid_ring.append(bm.verts.new((px, py, zm)))
+        for si in range(n_segs):
+            sn = (si + 1) % n_segs
+            bm.faces.new((bot_rings[-1][si], mid_ring[si], mid_ring[sn], bot_rings[-1][sn]))
+            bm.faces.new((mid_ring[si], top_rings[-1][si], top_rings[-1][sn], mid_ring[sn]))
         lower = make_mesh_from_bm('QuernLowerStone', bm)
         register_part(lower, mat_base, parts, smooth=True)
 
