@@ -27,6 +27,7 @@ Turns normalized JSON object specs (or open-ended declarative 3D JSON recipes) i
 | Method & Path | Description |
 |---|---|
 | `GET /health` | Server health, Blender path, active RTX 5090 device, queue stats, cached asset count |
+| `GET /metrics` | Live uptime, request/hit/miss/forge/error counters, in-flight & queued counts, latency percentiles (`p50`/`p95`/`max`), and cache byte size |
 | `POST /forge` | Body `{ spec, maxTriangles?, force? }` (or flat spec fields) → `{ specHash, glbSha256, triangles, boundsM, gripM, bytes, ms, generator, glbUrl, previewUrl, cached }` |
 | `GET /assets/:hash.glb` | Immutable binary glTF 2.0 mesh (`model/gltf-binary`) |
 | `GET /previews/:hash.png` | `512×512` Cycles OptiX studio preview PNG |
@@ -49,3 +50,4 @@ FORGE_URL=http://100.67.0.16:4195 node scripts/showcase-forge.mjs
 ## What was done
 
 - **2026-12-26:** Built `world-forge` (`shared/spec-hash.js`, `blender/forge_mesh.py` with 14 Tier-1 archetypes including `spindle` and `braided_mat` + Tier-2 declarative JSON recipe interpreter, `server.mjs`, interactive Three.js showcase `public/index.html`, unit tests), deployed `WorldForge5090` on `winpc:4195` with RTX 5090 OptiX rendering, and visually verified all 12 showcase previews and GLBs.
+- **2026-12-27:** Differentiated 20+ handcrafted sub-archetypes (ladder, torch, oil lamp, drying rack, beehive kiln, bellows, saddle quern, fermentation crock, dugout canoe, sled, satchel, straw hat, moccasins, knife, mallet, bone needle, fishhook, bow saw, bucket, jug, sling, atlatl) with material-aware metal gating (incl. 100% wood-only wheel), hardened `server.mjs` with atomic temp→rename cache commits, startup `.tmp-*` cleanup, full cache-hit geometry gate + `cache/.legacy/` archiving, buffered keep-alive binary serving, and `GET /metrics`, added `tests/forge.test.js` + `tools/stress-test.mjs` + preset gallery in `public/index.html`, and visually verified all 21 new RTX 5090 previews + 72/72 `first-light` catalog audit.

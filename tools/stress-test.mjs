@@ -862,7 +862,10 @@ async function main() {
   console.log('Metrics:', JSON.stringify(metrics, null, 2));
 }
 
-main().catch((err) => {
-  console.error('\nSTRESS TEST FAILED:', err);
-  process.exit(1);
-});
+const isMain = process.argv[1] && path.resolve(process.argv[1]) === __filename;
+if (isMain) {
+  main().catch((err) => {
+    console.error('\nSTRESS TEST FAILED:', err);
+    process.exit(1);
+  });
+}

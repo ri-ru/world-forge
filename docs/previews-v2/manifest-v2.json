@@ -1,0 +1,968 @@
+[
+  {
+    "slug": "01-ladder",
+    "kind": "furniture",
+    "label": "Mortised oak wooden ladder",
+    "archetype": "ladder",
+    "generator": "blender-5.2.5:archetype:ladder",
+    "specHash": "00c542690ba95d9f775dd7478b8f4cdb2ea26b7622efa02af7fadfbe6f1c4b88",
+    "glbSha256": "2e0d6eace439b0f87aa2eeace80ae77bfa2b4f53481c02a4bde9d421be7dbe19",
+    "dimsM": [
+      0.48,
+      2.05,
+      0.085
+    ],
+    "boundsM": {
+      "min": [
+        -0.24,
+        0,
+        -0.0425
+      ],
+      "max": [
+        0.24,
+        2.05,
+        0.0425
+      ],
+      "size": [
+        0.48,
+        2.05,
+        0.085
+      ],
+      "baseCenter": [
+        0,
+        0,
+        0
+      ]
+    },
+    "gripM": [
+      0,
+      1.025,
+      0
+    ],
+    "triangles": 1940,
+    "bytes": 88296,
+    "ms": 1426,
+    "cached": false,
+    "previewPath": "docs/previews-v2/01-ladder.png"
+  },
+  {
+    "slug": "02-torch",
+    "kind": "furniture",
+    "label": "Wrapped resin-soaked pitch torch",
+    "archetype": "torch",
+    "generator": "blender-5.2.5:archetype:torch",
+    "specHash": "b4a863fbf717af8c404d6aeff7ec4b6c9252c7210320b21b99a9b50fd9886263",
+    "glbSha256": "36d7a174733930b6af1fa3879d6fa84fff53f8b326e48e69c070454a759c0407",
+    "dimsM": [
+      0.115,
+      0.62,
+      0.115
+    ],
+    "boundsM": {
+      "min": [
+        -0.0575,
+        0,
+        -0.0575
+      ],
+      "max": [
+        0.0575,
+        0.62,
+        0.0575
+      ],
+      "size": [
+        0.115,
+        0.62,
+        0.115
+      ],
+      "baseCenter": [
+        0,
+        0,
+        0
+      ]
+    },
+    "gripM": [
+      0,
+      0.186,
+      0
+    ],
+    "triangles": 2642,
+    "bytes": 106336,
+    "ms": 1500,
+    "cached": false,
+    "previewPath": "docs/previews-v2/02-torch.png"
+  },
+  {
+    "slug": "03-oil-lamp",
+    "kind": "furniture",
+    "label": "Pinched terracotta oil lamp",
+    "archetype": "lamp",
+    "generator": "blender-5.2.5:archetype:lamp",
+    "specHash": "7853d4b7ab030df8d1b247eb0f2d0f4abf304934e3c83cba391ea1d1a8d17518",
+    "glbSha256": "e51301aa06851cf4e4307624bb2a1d487beb0c6c1661b40b2bf686c7d119e400",
+    "dimsM": [
+      0.19,
+      0.088,
+      0.125
+    ],
+    "boundsM": {
+      "min": [
+        -0.095,
+        0,
+        -0.0625
+      ],
+      "max": [
+        0.095,
+        0.088,
+        0.0625
+      ],
+      "size": [
+        0.19,
+        0.088,
+        0.125
+      ],
+      "baseCenter": [
+        0,
+        0,
+        0
+      ]
+    },
+    "gripM": [
+      -0.0777,
+      0.0536,
+      0
+    ],
+    "triangles": 1580,
+    "bytes": 66096,
+    "ms": 1400,
+    "cached": false,
+    "previewPath": "docs/previews-v2/03-oil-lamp.png"
+  },
+  {
+    "slug": "04-drying-rack",
+    "kind": "furniture",
+    "label": "A-frame wooden drying rack",
+    "archetype": "rack",
+    "generator": "blender-5.2.5:archetype:rack",
+    "specHash": "c9f951ca754041d88a051a62e3177f7ab45f95786678a771a82d484c18464a6f",
+    "glbSha256": "4b6f9c3ce6edacdb0e09eca8cf93843e49b14279acecee8cc9593b7cf1e3c10c",
+    "dimsM": [
+      1.36,
+      1.24,
+      0.68
+    ],
+    "boundsM": {
+      "min": [
+        -0.68,
+        0,
+        -0.34
+      ],
+      "max": [
+        0.68,
+        1.24,
+        0.34
+      ],
+      "size": [
+        1.36,
+        1.24,
+        0.68
+      ],
+      "baseCenter": [
+        0,
+        0,
+        0
+      ]
+    },
+    "gripM": [
+      0,
+      1.1473,
+      0
+    ],
+    "triangles": 2292,
+    "bytes": 107028,
+    "ms": 1410,
+    "cached": false,
+    "previewPath": "docs/previews-v2/04-drying-rack.png"
+  },
+  {
+    "slug": "05-beehive-kiln",
+    "kind": "mortar",
+    "label": "Domed clay beehive kiln",
+    "archetype": "kiln",
+    "generator": "blender-5.2.5:archetype:kiln",
+    "specHash": "f121e64f7b3216b93ac5243356b60e718ed16abfc19b75053952addc31a3a21c",
+    "glbSha256": "9fc3de61c23b391b29ce1c09428a3eda44ee96a64ae7e25108722d77b4895e8c",
+    "dimsM": [
+      1.14,
+      1.38,
+      1.22
+    ],
+    "boundsM": {
+      "min": [
+        -0.57,
+        0,
+        -0.61
+      ],
+      "max": [
+        0.57,
+        1.38,
+        0.61
+      ],
+      "size": [
+        1.14,
+        1.38,
+        1.22
+      ],
+      "baseCenter": [
+        0,
+        0,
+        0
+      ]
+    },
+    "gripM": [
+      0,
+      0.621,
+      0.0017
+    ],
+    "triangles": 2392,
+    "bytes": 107352,
+    "ms": 1459,
+    "cached": false,
+    "previewPath": "docs/previews-v2/05-beehive-kiln.png"
+  },
+  {
+    "slug": "06-leather-bellows",
+    "kind": "mortar",
+    "label": "Pleated leather hearth bellows",
+    "archetype": "bellows",
+    "generator": "blender-5.2.5:archetype:bellows",
+    "specHash": "c59a8266dbfb3c05c273946263a52e3cb3e58df80285011060d219bc1ed57239",
+    "glbSha256": "a3253cebe0a21b1f4eddf5a669904b4aedc8895d063928127002b2089de8a4e9",
+    "dimsM": [
+      0.64,
+      0.26,
+      0.34
+    ],
+    "boundsM": {
+      "min": [
+        -0.32,
+        0,
+        -0.17
+      ],
+      "max": [
+        0.32,
+        0.26,
+        0.17
+      ],
+      "size": [
+        0.64,
+        0.26,
+        0.34
+      ],
+      "baseCenter": [
+        0,
+        0,
+        0
+      ]
+    },
+    "gripM": [
+      -0.2456,
+      0.1633,
+      0
+    ],
+    "triangles": 2764,
+    "bytes": 164916,
+    "ms": 1472,
+    "cached": false,
+    "previewPath": "docs/previews-v2/06-leather-bellows.png"
+  },
+  {
+    "slug": "07-saddle-quern",
+    "kind": "mortar",
+    "label": "Granite saddle quern and hand muller",
+    "archetype": "quern",
+    "generator": "blender-5.2.5:archetype:quern",
+    "specHash": "87e4369cc8df4e08adf2af539bb0811a41e4983c21721563446da324c311d542",
+    "glbSha256": "6cdc0b50c756d395bff0d76e2e2f61b3c1ba4301b3ac4f80781acf8cb170cfbf",
+    "dimsM": [
+      0.56,
+      0.24,
+      0.36
+    ],
+    "boundsM": {
+      "min": [
+        -0.28,
+        0,
+        -0.18
+      ],
+      "max": [
+        0.28,
+        0.24,
+        0.18
+      ],
+      "size": [
+        0.56,
+        0.24,
+        0.36
+      ],
+      "baseCenter": [
+        0,
+        0,
+        0
+      ]
+    },
+    "gripM": [
+      0.0435,
+      0.2375,
+      0
+    ],
+    "triangles": 1404,
+    "bytes": 60260,
+    "ms": 1373,
+    "cached": false,
+    "previewPath": "docs/previews-v2/07-saddle-quern.png"
+  },
+  {
+    "slug": "08-fermentation-crock",
+    "kind": "mortar",
+    "label": "Glazed stoneware fermentation crock",
+    "archetype": "crock",
+    "generator": "blender-5.2.5:archetype:crock",
+    "specHash": "092c5c2ca6fac65646b6edc40b9a9b4620c5ddbef9b0d085d91dbea6066cc077",
+    "glbSha256": "bba5e8e2f5295df166552888d8bec698b724c11232defd675094cc22ee7dd317",
+    "dimsM": [
+      0.35,
+      0.44,
+      0.34
+    ],
+    "boundsM": {
+      "min": [
+        -0.175,
+        0,
+        -0.17
+      ],
+      "max": [
+        0.175,
+        0.44,
+        0.17
+      ],
+      "size": [
+        0.35,
+        0.44,
+        0.34
+      ],
+      "baseCenter": [
+        0,
+        0,
+        0
+      ]
+    },
+    "gripM": [
+      0,
+      0.4224,
+      0
+    ],
+    "triangles": 2556,
+    "bytes": 105076,
+    "ms": 1405,
+    "cached": false,
+    "previewPath": "docs/previews-v2/08-fermentation-crock.png"
+  },
+  {
+    "slug": "09-dugout-canoe",
+    "kind": "raft",
+    "label": "Hollowed cedar dugout canoe",
+    "archetype": "canoe",
+    "generator": "blender-5.2.5:archetype:canoe",
+    "specHash": "2f4fbcfe57fd3b1cb59005cae27e8b34695dde8e153ec3363a3678710e2987d0",
+    "glbSha256": "0aafcec10243464a8c2bb8ce95a10b792be64b8f49810cc0c3ee39b6250bbe87",
+    "dimsM": [
+      2.85,
+      0.48,
+      0.78
+    ],
+    "boundsM": {
+      "min": [
+        -1.425,
+        0,
+        -0.39
+      ],
+      "max": [
+        1.425,
+        0.48,
+        0.39
+      ],
+      "size": [
+        2.85,
+        0.48,
+        0.78
+      ],
+      "baseCenter": [
+        0,
+        0,
+        0
+      ]
+    },
+    "gripM": [
+      0,
+      0.3256,
+      0
+    ],
+    "triangles": 1872,
+    "bytes": 78248,
+    "ms": 1422,
+    "cached": false,
+    "previewPath": "docs/previews-v2/09-dugout-canoe.png"
+  },
+  {
+    "slug": "10-wooden-sled",
+    "kind": "raft",
+    "label": "Curved-runner wooden cargo sled",
+    "archetype": "sled",
+    "generator": "blender-5.2.5:archetype:sled",
+    "specHash": "954609b00d12ba9a4575f86b4296e0b0cce2781b599c5217c66b965c54b90ed6",
+    "glbSha256": "582e88d228cd939d9d3551bd6cc3d9c564e0ed806d85d7b6d1f8e70927ddeb0a",
+    "dimsM": [
+      1.46,
+      0.42,
+      0.72
+    ],
+    "boundsM": {
+      "min": [
+        -0.73,
+        0,
+        -0.36
+      ],
+      "max": [
+        0.73,
+        0.42,
+        0.36
+      ],
+      "size": [
+        1.46,
+        0.42,
+        0.72
+      ],
+      "baseCenter": [
+        0,
+        0,
+        0
+      ]
+    },
+    "gripM": [
+      0.5435,
+      0.3571,
+      0
+    ],
+    "triangles": 2580,
+    "bytes": 111280,
+    "ms": 1438,
+    "cached": false,
+    "previewPath": "docs/previews-v2/10-wooden-sled.png"
+  },
+  {
+    "slug": "11-leather-satchel",
+    "kind": "clothing",
+    "label": "Stitched leather shoulder satchel",
+    "archetype": "satchel",
+    "generator": "blender-5.2.5:archetype:satchel",
+    "specHash": "4f0e9bbcf78e63d2f2f644f69327e3ad05b3e8dc9bfdb28af8ceb1770850ff20",
+    "glbSha256": "08723d1b9f301786bb74c524aa5a4ff903743430368818c14df0060eb25e88d9",
+    "dimsM": [
+      0.28,
+      0.36,
+      0.12
+    ],
+    "boundsM": {
+      "min": [
+        -0.14,
+        0,
+        -0.06
+      ],
+      "max": [
+        0.14,
+        0.36,
+        0.06
+      ],
+      "size": [
+        0.28,
+        0.36,
+        0.12
+      ],
+      "baseCenter": [
+        0,
+        0,
+        0
+      ]
+    },
+    "gripM": [
+      0,
+      0.3412,
+      -0.0103
+    ],
+    "triangles": 1892,
+    "bytes": 85144,
+    "ms": 1389,
+    "cached": false,
+    "previewPath": "docs/previews-v2/11-leather-satchel.png"
+  },
+  {
+    "slug": "12-woven-hat",
+    "kind": "clothing",
+    "label": "Woven wide-brim straw hat",
+    "archetype": "hat",
+    "generator": "blender-5.2.5:archetype:hat",
+    "specHash": "c17e77aa90b4dd05d65715170b62577565a1ab702e83281e82070bb12dd1c9cc",
+    "glbSha256": "a67562e352a1e57caef7c606d003f27fbbf3caf140e3ce72989c463df57ce2a7",
+    "dimsM": [
+      0.43,
+      0.19,
+      0.43
+    ],
+    "boundsM": {
+      "min": [
+        -0.215,
+        0,
+        -0.215
+      ],
+      "max": [
+        0.215,
+        0.19,
+        0.215
+      ],
+      "size": [
+        0.43,
+        0.19,
+        0.43
+      ],
+      "baseCenter": [
+        0,
+        0,
+        0
+      ]
+    },
+    "gripM": [
+      0,
+      0.1482,
+      0
+    ],
+    "triangles": 3588,
+    "bytes": 168168,
+    "ms": 1476,
+    "cached": false,
+    "previewPath": "docs/previews-v2/12-woven-hat.png"
+  },
+  {
+    "slug": "13-flint-knife",
+    "kind": "tool",
+    "label": "Knapped flint hunting knife",
+    "archetype": "knife",
+    "generator": "blender-5.2.5:archetype:knife",
+    "specHash": "c147031f317bc64184d4a88ac03100afefbce040e348ce013de1db49874d12b3",
+    "glbSha256": "42c080fc5552a44e78120edd432166a498f83994dbe9a5679bf1a5f0f001e194",
+    "dimsM": [
+      0.068,
+      0.28,
+      0.034
+    ],
+    "boundsM": {
+      "min": [
+        -0.034,
+        0,
+        -0.017
+      ],
+      "max": [
+        0.034,
+        0.28,
+        0.017
+      ],
+      "size": [
+        0.068,
+        0.28,
+        0.034
+      ],
+      "baseCenter": [
+        0,
+        0,
+        0
+      ]
+    },
+    "gripM": [
+      0,
+      0.0629,
+      0
+    ],
+    "triangles": 1826,
+    "bytes": 80808,
+    "ms": 1412,
+    "cached": false,
+    "previewPath": "docs/previews-v2/13-flint-knife.png"
+  },
+  {
+    "slug": "14-wooden-mallet",
+    "kind": "tool",
+    "label": "Turned hardwood carpenter mallet",
+    "archetype": "mallet",
+    "generator": "blender-5.2.5:archetype:mallet",
+    "specHash": "a890753e62e6770f338a59d568b98740d39828e3e068a193803d6a3e675f4034",
+    "glbSha256": "a726487c52d92653c2f30476b1725051c26de7812780d162b2d71b189038ac80",
+    "dimsM": [
+      0.165,
+      0.38,
+      0.095
+    ],
+    "boundsM": {
+      "min": [
+        -0.0825,
+        0,
+        -0.0475
+      ],
+      "max": [
+        0.0825,
+        0.38,
+        0.0475
+      ],
+      "size": [
+        0.165,
+        0.38,
+        0.095
+      ],
+      "baseCenter": [
+        0,
+        0,
+        0
+      ]
+    },
+    "gripM": [
+      0,
+      0.114,
+      0
+    ],
+    "triangles": 2560,
+    "bytes": 109204,
+    "ms": 1443,
+    "cached": false,
+    "previewPath": "docs/previews-v2/14-wooden-mallet.png"
+  },
+  {
+    "slug": "15-bone-needle",
+    "kind": "tool",
+    "label": "Carved eyed bone sewing needle",
+    "archetype": "needle",
+    "generator": "blender-5.2.5:archetype:needle",
+    "specHash": "b6bea1f884698ab0c1c0b42aaf132fde458756184e29253946f19d762a1d6a65",
+    "glbSha256": "a0f3aa0290d0b2319d13cc0ef8955ff5aad8137e095a447d67c5532e82875a39",
+    "dimsM": [
+      0.048,
+      0.165,
+      0.036
+    ],
+    "boundsM": {
+      "min": [
+        -0.024,
+        0,
+        -0.018
+      ],
+      "max": [
+        0.024,
+        0.165,
+        0.018
+      ],
+      "size": [
+        0.048,
+        0.165,
+        0.036
+      ],
+      "baseCenter": [
+        0,
+        0,
+        0
+      ]
+    },
+    "gripM": [
+      -0.0089,
+      0.1063,
+      -0.0021
+    ],
+    "triangles": 1142,
+    "bytes": 65164,
+    "ms": 1403,
+    "cached": false,
+    "previewPath": "docs/previews-v2/15-bone-needle.png"
+  },
+  {
+    "slug": "16-wooden-bucket",
+    "kind": "pot",
+    "label": "Coopered oak bucket with iron hoops",
+    "archetype": "bucket",
+    "generator": "blender-5.2.5:archetype:bucket",
+    "specHash": "2d070ba74d64ac9c4fa5048c33d744bf0bde54571abb937ebbec2047dfa4f2df",
+    "glbSha256": "496c73a7d2197267bef7ddf7cc2b34f50e2ebe5f35cac8fee571aa4103e1bba5",
+    "dimsM": [
+      0.32,
+      0.44,
+      0.32
+    ],
+    "boundsM": {
+      "min": [
+        -0.16,
+        0,
+        -0.16
+      ],
+      "max": [
+        0.16,
+        0.44,
+        0.16
+      ],
+      "size": [
+        0.32,
+        0.44,
+        0.32
+      ],
+      "baseCenter": [
+        0,
+        0,
+        0
+      ]
+    },
+    "gripM": [
+      0,
+      0.4269,
+      0
+    ],
+    "triangles": 2172,
+    "bytes": 108984,
+    "ms": 1436,
+    "cached": false,
+    "previewPath": "docs/previews-v2/16-wooden-bucket.png"
+  },
+  {
+    "slug": "17-woven-sling",
+    "kind": "bow",
+    "label": "Woven leather shepherd sling",
+    "archetype": "sling",
+    "generator": "blender-5.2.5:archetype:sling",
+    "specHash": "bd1b8141d932575a1ea2e1efd3e9d1d9568d1da2418258c003fc848d2227b088",
+    "glbSha256": "84a6c722a17c95cf2692e49562442084fdad519521e16f4b1fcd188987072383",
+    "dimsM": [
+      0.46,
+      0.075,
+      0.32
+    ],
+    "boundsM": {
+      "min": [
+        -0.23,
+        0,
+        -0.16
+      ],
+      "max": [
+        0.23,
+        0.075,
+        0.16
+      ],
+      "size": [
+        0.46,
+        0.075,
+        0.32
+      ],
+      "baseCenter": [
+        0,
+        0,
+        0
+      ]
+    },
+    "gripM": [
+      -0.0001,
+      0.0453,
+      0.0111
+    ],
+    "triangles": 2984,
+    "bytes": 127792,
+    "ms": 1429,
+    "cached": false,
+    "previewPath": "docs/previews-v2/17-woven-sling.png"
+  },
+  {
+    "slug": "18-wood-only-wheel",
+    "kind": "wheel",
+    "label": "All-wood 8-spoke cart wheel",
+    "archetype": "cart",
+    "generator": "blender-5.2.5:archetype:cart",
+    "specHash": "6131ce09b24b3dc3abc9405119c87dc67e883da0907921389165e0a55c292c51",
+    "glbSha256": "423142668d9ace9ad6c993a9b8c0f345324494b2adfbd229102ce6d209830027",
+    "dimsM": [
+      0.84,
+      0.84,
+      0.15
+    ],
+    "boundsM": {
+      "min": [
+        -0.42,
+        0,
+        -0.075
+      ],
+      "max": [
+        0.42,
+        0.84,
+        0.075
+      ],
+      "size": [
+        0.84,
+        0.84,
+        0.15
+      ],
+      "baseCenter": [
+        0,
+        0,
+        0
+      ]
+    },
+    "gripM": [
+      0,
+      0.42,
+      0
+    ],
+    "triangles": 3088,
+    "bytes": 147488,
+    "ms": 1434,
+    "cached": false,
+    "previewPath": "docs/previews-v2/18-wood-only-wheel.png"
+  },
+  {
+    "slug": "19-recipe-lantern",
+    "kind": "custom",
+    "label": "Wooden lantern with glass panels and handle",
+    "archetype": "recipe",
+    "generator": "blender-5.2.5:recipe:custom",
+    "specHash": "7791c80e65e0ae6fe8ddc93c56b46e8b58d899063a7d3a9aa73826daae78bb8b",
+    "glbSha256": "45f2e35585df983eda120385461ccf71b059cfd8cef896725764bb581d4e01ca",
+    "dimsM": [
+      0.22,
+      0.36,
+      0.22
+    ],
+    "boundsM": {
+      "min": [
+        -0.11,
+        0,
+        -0.11
+      ],
+      "max": [
+        0.11,
+        0.36,
+        0.11
+      ],
+      "size": [
+        0.22,
+        0.36,
+        0.22
+      ],
+      "baseCenter": [
+        0,
+        0,
+        0
+      ]
+    },
+    "gripM": [
+      0,
+      0.176,
+      0
+    ],
+    "triangles": 1824,
+    "bytes": 84972,
+    "ms": 1436,
+    "cached": false,
+    "previewPath": "docs/previews-v2/19-recipe-lantern.png"
+  },
+  {
+    "slug": "20-recipe-sundial",
+    "kind": "custom",
+    "label": "Carved stone sundial with bronze gnomon",
+    "archetype": "recipe",
+    "generator": "blender-5.2.5:recipe:custom",
+    "specHash": "422bdefc0e0eeb8315a5bcdb2d4541298b506fc38902bb209c512d3dcc246018",
+    "glbSha256": "3b9cf114a9a487d22e90d4cd8d141f0ebac6d2054d6acd3282675c1c271b1f70",
+    "dimsM": [
+      0.36,
+      0.26,
+      0.36
+    ],
+    "boundsM": {
+      "min": [
+        -0.18,
+        0,
+        -0.18
+      ],
+      "max": [
+        0.18,
+        0.26,
+        0.18
+      ],
+      "size": [
+        0.36,
+        0.26,
+        0.36
+      ],
+      "baseCenter": [
+        0,
+        0,
+        0
+      ]
+    },
+    "gripM": [
+      0,
+      0.1302,
+      0
+    ],
+    "triangles": 3248,
+    "bytes": 139812,
+    "ms": 1408,
+    "cached": false,
+    "previewPath": "docs/previews-v2/20-recipe-sundial.png"
+  },
+  {
+    "slug": "21-recipe-abacus",
+    "kind": "custom",
+    "label": "Wooden suanpan abacus with sliding beads",
+    "archetype": "recipe",
+    "generator": "blender-5.2.5:recipe:custom",
+    "specHash": "e271c608277d009346445cb3a0d7e55ec75d7b1f61995ce58d4c4ac286e65211",
+    "glbSha256": "253c5c205bac08c6386be7dfc2636c9ea8217589ff6be93489e43b11c93a1e08",
+    "dimsM": [
+      0.42,
+      0.3,
+      0.08
+    ],
+    "boundsM": {
+      "min": [
+        -0.21,
+        0,
+        -0.04
+      ],
+      "max": [
+        0.21,
+        0.3,
+        0.04
+      ],
+      "size": [
+        0.42,
+        0.3,
+        0.08
+      ],
+      "baseCenter": [
+        0,
+        0,
+        0
+      ]
+    },
+    "gripM": [
+      0,
+      0.15,
+      0
+    ],
+    "triangles": 3668,
+    "bytes": 207860,
+    "ms": 1555,
+    "cached": false,
+    "previewPath": "docs/previews-v2/21-recipe-abacus.png"
+  }
+]
