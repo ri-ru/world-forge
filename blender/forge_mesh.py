@@ -639,7 +639,6 @@ def build_bow(spec, dims):
     sub = match_subkind(spec, [
         ('sling', ('sling', 'shepherd')),
         ('atlatl', ('atlatl', 'spear-thrower', 'spear_thrower', 'thrower')),
-        ('bow', ('bow', 'recurve', 'longbow', 'shortbow')),
     ], 'bow')
 
     if sub == 'sling':
@@ -994,7 +993,6 @@ def build_pot(spec, dims):
         ('jug', ('jug', 'pitcher', 'ewer')),
         ('cup', ('cup', 'mug', 'tankard', 'goblet')),
         ('bowl', ('bowl', 'dish', 'basin', 'plate')),
-        ('pot', ('amphora', 'pot', 'jar', 'vessel', 'urn')),
     ], 'pot')
 
     if sub == 'bucket':
@@ -1424,7 +1422,6 @@ def build_raft(spec, dims):
     sub = match_subkind(spec, [
         ('canoe', ('canoe', 'boat', 'dugout', 'kayak', 'skiff', 'coracle')),
         ('sled', ('sled', 'sledge', 'travois', 'toboggan')),
-        ('raft', ('raft', 'pontoon')),
     ], 'raft')
 
     if sub == 'canoe':
@@ -1702,7 +1699,6 @@ def build_clothing(spec, dims):
         ('pouch', ('pouch', 'satchel', 'bag', 'pack', 'knapsack', 'purse')),
         ('hat', ('hat', 'sunhat', 'cap', 'sombrero', 'helm')),
         ('moccasin', ('moccasin', 'moccasins', 'boot', 'boots', 'shoe', 'shoes', 'sandal')),
-        ('cloak', ('cloak', 'tunic', 'cape', 'robe', 'mantle', 'clothing')),
     ], 'cloak')
     mat_cloth = pick_spec_material(spec, ('body', 'fabric', 'cloth', 'cloak'), 'cloth')
     mat_trim = pick_spec_material(spec, ('trim', 'yoke', 'lining', 'leather', 'body'), 'leather')
@@ -2231,14 +2227,13 @@ def build_tool(spec, dims):
     W, H, D = dims
     parts = []
     sub = match_subkind(spec, [
-        ('axe', ('axe', 'hatchet', 'tomahawk')),
-        ('adze', ('adze', 'hoe', 'mattock')),
         ('knife', ('knife', 'dagger', 'dirk', 'shiv', 'chisel')),
         ('hammer', ('hammer', 'mallet', 'maul', 'sledge', 'club')),
         ('hook', ('fishhook', 'fish_hook', 'hook')),
         ('needle', ('needle', 'bodkin')),
         ('awl', ('awl', 'punch', 'pricker')),
         ('saw', ('saw', 'bowsaw', 'handsaw')),
+        ('adze', ('adze', 'hoe', 'mattock')),
     ], 'axe')
     mat_haft = pick_spec_material(spec, ('handle', 'haft', 'shaft', 'wood', 'frame'), 'hardwood')
     mat_head = pick_spec_material(spec, ('head', 'blade', 'edge', 'flint', 'stone', 'iron', 'bone'), 'flint')
@@ -2718,7 +2713,6 @@ def build_furniture(spec, dims):
         ('torch', ('torch', 'brazier')),
         ('rack', ('drying rack', 'drying_rack', 'rack', 'trestle', 'stand')),
         ('stool', ('stool', 'seat')),
-        ('bench', ('bench', 'table', 'chair', 'desk', 'furniture')),
     ], 'bench')
     mat_wood = pick_spec_material(spec, ('body', 'frame', 'wood', 'plank', 'rail', 'handle'), 'wood')
     mat_accent = pick_spec_material(spec, ('binding', 'trim', 'resin', 'pitch', 'metal', 'iron'), 'resin')
@@ -3017,7 +3011,6 @@ def build_mortar(spec, dims):
         ('bellows', ('bellows', 'bellow')),
         ('quern', ('quern', 'millstone', 'grindstone', 'metate')),
         ('crock', ('fermenter', 'fermentation', 'crock', 'vat', 'pickle')),
-        ('mortar', ('mortar', 'pestle', 'crucible', 'press', 'filter')),
     ], 'mortar')
 
     if sub == 'kiln':
@@ -3603,7 +3596,12 @@ ARCHETYPE_ALIASES = {
 def infer_archetype(spec: dict) -> tuple:
     kind = (spec.get('kind') or '').lower()
     if kind in ARCHETYPE_ALIASES:
-        return kind, ARCHETYPE_ALIASES[kind]
+        parent_fn = ARCHETYPE_ALIASES[kind]
+        label_l = (spec.get('label') or '').lower()
+        for key, fn in ARCHETYPE_ALIASES.items():
+            if fn is parent_fn and key != kind and _word_match(label_l, (key,)):
+                return key, parent_fn
+        return kind, parent_fn
 
     # Prioritize label over shapeNotes using word-boundary matching so incidental words never mis-route
     for field in ((spec.get('label') or '').lower(), (spec.get('shapeNotes') or '').lower()):

@@ -312,6 +312,67 @@ export function createForgeServer(options = {}) {
     }
   }
 
+  async function isCachedEntryCompliant(cached, norm, triBudget, hash) {
+    if (!cached || typeof cached.triangles !== 'number' || cached.triangles > triBudget) {
+      return false;
+    }
+    let boundsM = cached.boundsM;
+    const hasBounds =
+      boundsM &&
+      Array.isArray(boundsM.size) && boundsM.size.length === 3 &&
+      Array.isArray(boundsM.baseCenter) && boundsM.baseCenter.length === 3 &&
+      Array.isArray(boundsM.min) && boundsM.min.length === 3 &&
+      Array.isArray(boundsM.max) && boundsM.max.length === 3;
+
+    if (!hasBounds) {
+      const glbPath = path.join(cacheDir, hash, 'model.glb');
+      try {
+        const glbBuf = await fs.readFile(glbPath);
+        const insp = inspectGlb(glbBuf, { maxTriangles: triBudget });
+        if (!insp.valid || !insp.boundsM) return false;
+        boundsM = insp.boundsM;
+      } catch {
+        return false;
+      }
+    }
+
+    for (let i = 0; i < 3; i++) {
+      if (Math.abs(boundsM.size[i] - norm.dimsM[i]) > 0.002) return false;
+      if (Math.abs(boundsM.baseCenter[i]) > 0.002) return false;
+    }
+    if (!isGripInBounds(cached.gripM, boundsM)) return false;
+    return true;
+  }
+
+  async function archiveLegacyCacheEntry(hash, cached) {
+    const srcDir = path.join(cacheDir, hash);
+    if (!existsSync(srcDir)) return null;
+    let shortSha = typeof cached?.glbSha256 === 'string' && /^[a-f0-9]{12,64}$/.test(cached.glbSha256)
+      ? cached.glbSha256.slice(0, 12)
+      : null;
+    if (!shortSha) {
+      try {
+        const buf = await fs.readFile(path.join(srcDir, 'model.glb'));
+        shortSha = sha256Hex(buf).slice(0, 12);
+      } catch {
+        shortSha = String(Date.now());
+      }
+    }
+    const legacyRoot = path.join(cacheDir, '.legacy');
+    const dstDir = path.join(legacyRoot, `${hash}-${shortSha}`);
+    await fs.mkdir(dstDir, { recursive: true });
+    const files = await fs.readdir(srcDir).catch(() => []);
+    for (const fname of files) {
+      const srcFile = path.join(srcDir, fname);
+      const dstFile = path.join(dstDir, fname);
+      const st = await fs.stat(srcFile).catch(() => null);
+      if (st && st.isFile() && !existsSync(dstFile)) {
+        await fs.copyFile(srcFile, dstFile);
+      }
+    }
+    return dstDir;
+  }
+
   async function forgeSpec(rawInput, { maxTriangles = DEFAULT_MAX_TRIANGLES, force = false } = {}) {
     metrics.totalRequests++;
     await ready;
@@ -328,11 +389,18 @@ export function createForgeServer(options = {}) {
 
     await ensureCacheDir();
 
+    let replaceExisting = force;
     if (!force) {
       const cached = await readCachedEntry(hash);
-      if (cached && cached.triangles <= triBudget) {
-        metrics.cacheHits++;
-        return cached;
+      if (cached) {
+        const ok = await isCachedEntryCompliant(cached, norm, triBudget, hash);
+        if (ok) {
+          metrics.cacheHits++;
+          return cached;
+        }
+        // Preserve stale/legacy cache bytes under cache/.legacy/ before re-forging compliant GLB
+        await archiveLegacyCacheEntry(hash, cached);
+        replaceExisting = true;
       }
     }
 
@@ -442,7 +510,7 @@ export function createForgeServer(options = {}) {
         await fs.writeFile(metaPath, JSON.stringify(finalMeta, null, 2), 'utf8');
         await fs.rm(specPath, { force: true }).catch(() => {});
 
-        await publishStageDir(stageDir, targetDir, { force });
+        await publishStageDir(stageDir, targetDir, { force: replaceExisting });
 
         metrics.forgedOk++;
         recordLatency(elapsedMs);
@@ -650,6 +718,10 @@ export function createForgeServer(options = {}) {
   server.keepAliveTimeout = 65_000;
   server.headersTimeout = 66_000;
   server.requestTimeout = 180_000;
+  server.on('connection', (socket) => {
+    socket.setNoDelay(true);
+    socket.setKeepAlive(true, 15_000);
+  });
 
   return { server, forgeSpec, listCatalog, getMetrics, cleanupStaleTemps, ready, queue };
 }

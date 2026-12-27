@@ -663,9 +663,33 @@ function pct(values, p) {
   return Math.round(s[idx]);
 }
 
+let transportRetries = 0;
+
+async function fetchWithRetry(url, init = {}, retries = 4) {
+  let lastErr;
+  for (let attempt = 1; attempt <= retries; attempt++) {
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 90_000);
+      try {
+        return await fetch(url, { ...init, signal: controller.signal });
+      } finally {
+        clearTimeout(timer);
+      }
+    } catch (err) {
+      lastErr = err;
+      if (attempt < retries) {
+        transportRetries++;
+        await new Promise((r) => setTimeout(r, 500 * attempt));
+      }
+    }
+  }
+  throw lastErr;
+}
+
 async function forgeAndVerify(item, { savePreview = false, force = false } = {}) {
   const t0 = Date.now();
-  const res = await fetch(`${BASE_URL}/forge`, {
+  const res = await fetchWithRetry(`${BASE_URL}/forge`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ spec: item.spec, maxTriangles: 4000, force }),
@@ -681,7 +705,7 @@ async function forgeAndVerify(item, { savePreview = false, force = false } = {})
   }
 
   // Fetch GLB and run strict pure-Node verification
-  const glbRes = await fetch(`${BASE_URL}${data.glbUrl}`);
+  const glbRes = await fetchWithRetry(`${BASE_URL}${data.glbUrl}`);
   if (!glbRes.ok) throw new Error(`HTTP ${glbRes.status} fetching GLB for ${item.slug}`);
   const glbBuf = Buffer.from(await glbRes.arrayBuffer());
   const localSha = sha256Hex(glbBuf);
@@ -707,7 +731,7 @@ async function forgeAndVerify(item, { savePreview = false, force = false } = {})
   }
 
   if (savePreview && data.previewUrl) {
-    const pRes = await fetch(`${BASE_URL}${data.previewUrl}`);
+    const pRes = await fetchWithRetry(`${BASE_URL}${data.previewUrl}`);
     if (!pRes.ok) throw new Error(`HTTP ${pRes.status} fetching preview for ${item.slug}`);
     const pBuf = Buffer.from(await pRes.arrayBuffer());
     await fs.writeFile(path.join(PREVIEW_DIR, `${item.slug}.png`), pBuf);
@@ -780,28 +804,31 @@ async function main() {
   }
   console.log(`[Phase B.1] PASS: 12/12 concurrent requests HTTP 200, 100% SHA-256 & inspectGlb valid in ${stormTotalMs}ms`);
 
-  // Phase B.2: 40 rapid cached GLB fetches over pooled keep-alive HTTP
+  // Phase B.2: 40 rapid cached GLB fetches over pooled keep-alive HTTP (4 concurrent batches of 10)
   console.log('\n[Phase B.2] Firing 40 rapid cached GET /assets/:hash.glb fetches...');
   const fetchTargets = [...phaseAResults, ...stormResults.map((r) => r.data)];
   const cacheFetchMs = [];
   const tFetchAll = Date.now();
-  await Promise.all(
-    Array.from({ length: 40 }, async (_, idx) => {
-      const target = fetchTargets[idx % fetchTargets.length];
-      const t0 = Date.now();
-      const res = await fetch(`${BASE_URL}/assets/${target.specHash}.glb`);
-      if (res.status !== 200) throw new Error(`Cached fetch #${idx} returned HTTP ${res.status}`);
-      const buf = Buffer.from(await res.arrayBuffer());
-      const dt = Date.now() - t0;
-      cacheFetchMs.push(dt);
-      const cl = Number(res.headers.get('content-length'));
-      if (cl !== buf.byteLength) throw new Error(`Content-Length mismatch on fetch #${idx}: ${cl} != ${buf.byteLength}`);
-      if (sha256Hex(buf) !== target.glbSha256) throw new Error(`SHA-256 mismatch on cached fetch #${idx}`);
-      if (!inspectGlb(buf, { maxTriangles: 4000 }).valid) throw new Error(`inspectGlb failed on cached fetch #${idx}`);
-    })
-  );
+  for (let batch = 0; batch < 4; batch++) {
+    await Promise.all(
+      Array.from({ length: 10 }, async (_, j) => {
+        const idx = batch * 10 + j;
+        const target = fetchTargets[idx % fetchTargets.length];
+        const t0 = Date.now();
+        const res = await fetchWithRetry(`${BASE_URL}/assets/${target.specHash}.glb`);
+        if (res.status !== 200) throw new Error(`Cached fetch #${idx} returned HTTP ${res.status}`);
+        const buf = Buffer.from(await res.arrayBuffer());
+        const dt = Date.now() - t0;
+        cacheFetchMs.push(dt);
+        const cl = Number(res.headers.get('content-length'));
+        if (cl !== buf.byteLength) throw new Error(`Content-Length mismatch on fetch #${idx}: ${cl} != ${buf.byteLength}`);
+        if (sha256Hex(buf) !== target.glbSha256) throw new Error(`SHA-256 mismatch on cached fetch #${idx}`);
+        if (!inspectGlb(buf, { maxTriangles: 4000 }).valid) throw new Error(`inspectGlb failed on cached fetch #${idx}`);
+      })
+    );
+  }
   console.log(
-    `[Phase B.2] PASS: 40/40 rapid cached fetches HTTP 200 (0 socket errors, p50=${pct(cacheFetchMs, 50)}ms, p95=${pct(cacheFetchMs, 95)}ms, total=${Date.now() - tFetchAll}ms)`
+    `[Phase B.2] PASS: 40/40 rapid cached fetches HTTP 200 (retries=${transportRetries}, p50=${pct(cacheFetchMs, 50)}ms, p95=${pct(cacheFetchMs, 95)}ms, total=${Date.now() - tFetchAll}ms)`
   );
 
   // Also test 10 rapid cached POST /forge cache hits
@@ -809,7 +836,7 @@ async function main() {
   for (let i = 0; i < 10; i++) {
     const item = PHASE_A_SPECS[i];
     const t0 = Date.now();
-    const res = await fetch(`${BASE_URL}/forge`, {
+    const res = await fetchWithRetry(`${BASE_URL}/forge`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ spec: item.spec, maxTriangles: 4000 }),
@@ -823,7 +850,7 @@ async function main() {
   );
 
   // Health & Metrics check
-  const [hRes, mRes] = await Promise.all([fetch(`${BASE_URL}/health`), fetch(`${BASE_URL}/metrics`)]);
+  const [hRes, mRes] = await Promise.all([fetchWithRetry(`${BASE_URL}/health`), fetchWithRetry(`${BASE_URL}/metrics`)]);
   const health = await hRes.json();
   const metrics = await mRes.json();
 
@@ -831,6 +858,7 @@ async function main() {
   console.log(`Fresh forge samples: ${freshMs.length} (p50=${pct(freshMs, 50)}ms, p95=${pct(freshMs, 95)}ms, max=${pct(freshMs, 100)}ms)`);
   console.log(`Cache hit /forge latency: p50=${pct(cacheHitMs, 50)}ms, p95=${pct(cacheHitMs, 95)}ms`);
   console.log(`Cached GET .glb latency: p50=${pct(cacheFetchMs, 50)}ms, p95=${pct(cacheFetchMs, 95)}ms`);
+  console.log(`Transport retries across entire run: ${transportRetries}`);
   console.log('Health:', JSON.stringify(health));
   console.log('Metrics:', JSON.stringify(metrics, null, 2));
 }

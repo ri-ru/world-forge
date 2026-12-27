@@ -344,3 +344,83 @@ test('sub-archetype and Tier-2 specs normalize deterministically across all expa
   }
   assert.equal(seenHashes.size, subArchetypes.length, 'Every sub-archetype spec must produce a unique specHash');
 });
+
+test('stale out-of-scale cache entry is archived to cache/.legacy/ and re-forged on POST /forge', async () => {
+  const tmpCache = await fs.mkdtemp(path.join(os.tmpdir(), 'wf-legacy-'));
+  const spec = {
+    version: 1,
+    kind: 'pot',
+    label: 'Legacy scale-drifted pot',
+    dimsM: [0.5, 0.5, 0.5],
+    massGrams: 1800,
+  };
+  const hash = specHash(spec);
+  const legacyGlb = buildSyntheticGlb({ dims: [0.64, 0.41, 0.50] }); // fails 2mm dimsM gate!
+  const legacySha = sha256Hex(legacyGlb);
+  const legacyInsp = inspectGlb(legacyGlb);
+  const entryDir = path.join(tmpCache, hash);
+  await fs.mkdir(entryDir, { recursive: true });
+  await fs.writeFile(path.join(entryDir, 'model.glb'), legacyGlb);
+  await fs.writeFile(path.join(entryDir, 'preview.png'), PNG_HEADER);
+  await fs.writeFile(path.join(entryDir, 'meta.json'), JSON.stringify({
+    specHash: hash,
+    glbSha256: legacySha,
+    kind: 'pot',
+    label: spec.label,
+    dimsM: spec.dimsM,
+    gripM: [0, 0.2, 0],
+    boundsM: legacyInsp.boundsM,
+    triangles: legacyInsp.triangles,
+    bytes: legacyGlb.byteLength,
+  }));
+
+  let forgeCalls = 0;
+  const { server } = createForgeServer({
+    cacheDir: tmpCache,
+    customForger: async ({ spec: norm, glbPath, previewPath, metaPath }) => {
+      forgeCalls++;
+      await fs.writeFile(glbPath, buildSyntheticGlb({ dims: norm.dimsM }));
+      await fs.writeFile(previewPath, PNG_HEADER);
+      await fs.writeFile(metaPath, JSON.stringify({ generator: 'mock:reforged', renderDevice: 'MOCK-5090' }));
+    },
+  });
+
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+  const base = `http://127.0.0.1:${port}`;
+
+  try {
+    const res = await fetch(`${base}/forge`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ spec }),
+    });
+    assert.equal(res.status, 200);
+    const data = await res.json();
+    assert.equal(data.ok, true);
+    assert.equal(data.cached, false, 'stale out-of-scale entry must trigger fresh forge');
+    assert.equal(forgeCalls, 1);
+    assert.notEqual(data.glbSha256, legacySha);
+    assert.deepEqual(data.boundsM.size, [0.5, 0.5, 0.5]);
+
+    // Verify original legacy GLB bytes were preserved intact under cache/.legacy/<hash>-<oldSha12>/
+    const archivedDir = path.join(tmpCache, '.legacy', `${hash}-${legacySha.slice(0, 12)}`);
+    assert.equal(existsSync(path.join(archivedDir, 'model.glb')), true);
+    assert.equal(existsSync(path.join(archivedDir, 'meta.json')), true);
+    const archivedBuf = await fs.readFile(path.join(archivedDir, 'model.glb'));
+    assert.equal(sha256Hex(archivedBuf), legacySha, 'archived legacy GLB must be byte-identical to original');
+
+    // Subsequent POST /forge now hits the freshly forged compliant cache entry
+    const res2 = await fetch(`${base}/forge`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ spec }),
+    });
+    const data2 = await res2.json();
+    assert.equal(data2.cached, true);
+    assert.equal(forgeCalls, 1);
+  } finally {
+    server.close();
+    await fs.rm(tmpCache, { recursive: true, force: true });
+  }
+});
